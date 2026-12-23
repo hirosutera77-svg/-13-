@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>日の呼吸（ヒノカミ神楽）コンボ検証【キャラ造形強化版】</title>
+<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・無理ゲー調整版】</title>
 <style>
   * {
     box-sizing: border-box;
@@ -466,6 +466,7 @@
         jumpsLeft: 2, move: null, moveFrame: 0, hitCount: 0, hasHitCurrent: false,
         invuln: 0, flash: 0, hitstun: 0,
         burnTimer: 0, regenNeutralFrames: 0,
+        shockCd: 0,
         muzanMove: null, muzanFrame: 0, muzanHitCount: 0,
         charType: chars.pChar
       },
@@ -475,6 +476,7 @@
         pendingWallBounce: false, pendingGroundBounce: false,
         move: null, moveFrame: 0, hitCount: 0, hasHitCurrent: false,
         aiTimer: 22, aiQueue: [...YORIICHI_SEQUENCE], aiUsed: new Set(), aiLastMoveId: null,
+        mirageCd: 0, mirageReactCount: 0,
         charType: chars.dChar
       },
       vs: {
@@ -500,7 +502,7 @@
     const subText = document.getElementById("cmd-sub-text");
     if (gameMode === "vs_yoriichi") {
       regenBtn.classList.remove("hidden");
-      subText.innerHTML = "無惨：横+B 鞭なぎ払い / N・上+B 衝撃波 / 下+B 分裂回避 / 再生(ボタン or N長押し)";
+      subText.innerHTML = "無惨：横+B 鞭 / N・上+B 衝撃波(CD有・低速) / 下+B 回避(傷中は無敵消滅) / 再生";
     } else {
       regenBtn.classList.add("hidden");
       subText.innerHTML = "地上：N円舞 / 横烈日 / 上碧羅 / 下陽華 / 斜上輝輝 / 斜下幻日<br>空中：N炎舞 / 横日暈 / 上斜陽 / 下火車 / 斜上飛輪 / 斜下灼骨";
@@ -541,7 +543,8 @@
     if (!el) return;
     if (gameMode === "vs_yoriichi") {
       const cmd = resolveCommandMove();
-      const map = { whip: "横+B：鞭なぎ払い", shock: "N/上+B：衝撃波", split: "下+B：肉体分裂回避" };
+      const cdTxt = state.player.shockCd > 0 ? `(CD:${Math.ceil(state.player.shockCd / 6)})` : "";
+      const map = { whip: "横+B：鞭なぎ払い", shock: `N/上+B：衝撃波${cdTxt}`, split: "下+B：肉体分裂回避" };
       el.textContent = map[cmd] || "鞭なぎ払い";
       return;
     }
@@ -771,17 +774,27 @@
     state.afterimages.push({ x, y, facing, charType, life: 16, maxLife: 16, color });
   }
 
+  // ===== 無惨アクション（VS縁壱モード・調整版） =====
   function triggerMuzanAction(action) {
     if (state.vs.phase !== "playing") return;
     const p = state.player, d = state.dummy;
-    if (p.muzanMove && p.muzanFrame < 8) return;
+    if (p.muzanMove) return;
+
+    // 1. 衝撃波クールダウンチェック
+    if (action === "shock" && p.shockCd > 0) {
+      addPopup(p.x, p.y - 92, "衝撃波CD中", "#ff99aa", 13);
+      return;
+    }
 
     if (input.left) p.facing = -1;
     else if (input.right) p.facing = 1;
     else p.facing = d.x >= p.x ? 1 : -1;
 
-    if (action === "whip" || action === "shock") {
-      if (Math.random() < 0.72 && (!d.move || d.moveFrame >= d.move.cancelFrom)) {
+    // 3. 縁壱の「幻日虹」暴発抑制（CD 120F + 1巡あたり最大2回）
+    if ((action === "whip" || action === "shock") && d.mirageCd <= 0 && d.mirageReactCount < 2) {
+      if (Math.random() < 0.45 && (!d.move || d.moveFrame >= d.move.cancelFrom)) {
+        d.mirageCd = 120;
+        d.mirageReactCount++;
         triggerYoriichiMove(11, true);
       }
     }
@@ -792,16 +805,23 @@
       addPopup(p.x, p.y - 92, "鞭なぎ払い", "#ff88a8", 14);
     } else if (action === "shock") {
       p.muzanMove = "shock"; p.muzanFrame = 0; p.muzanHitCount = 0;
-      state.shockwaves.push({ x: p.x, y: p.y - 46, r: 18, maxR: 155, life: 18, maxLife: 18 });
-      addPopup(p.x, p.y - 92, "血鬼術・衝撃波", "#ff6699", 14);
+      p.shockCd = 58; // クールダウン58フレーム
+      addPopup(p.x, p.y - 92, "衝撃波(溜め)", "#ff6699", 14);
     } else if (action === "split") {
-      p.muzanMove = "split"; p.muzanFrame = 0; p.invuln = 24;
+      p.muzanMove = "split"; p.muzanFrame = 0;
+      // 2. 無敵時間を短縮(12F)＋灼熱傷が付与されている間は無敵消失(0F)
+      if (p.burnTimer > 0) {
+        p.invuln = 0;
+        addPopup(p.x, p.y - 92, "傷により無敵消失", "#ff4d6d", 13);
+      } else {
+        p.invuln = 12;
+        addPopup(p.x, p.y - 92, "肉体分裂・回避", "#ffa8c2", 14);
+      }
       for (let i = 0; i < 4; i++) addAfterimage(p.x + (d.x - p.x) * (i / 4), p.y, p.facing, "muzan_past", "rgba(180, 20, 60, 0.55)");
       const away = d.x >= p.x ? -1 : 1;
       p.x = Math.max(LEFT_WALL + 28, Math.min(RIGHT_WALL - 28, p.x + away * 155));
       p.facing = d.x >= p.x ? 1 : -1;
       spawnParticles(p.x, p.y - 45, "#b31237", 18, 7);
-      addPopup(p.x, p.y - 92, "肉体分裂・回避", "#ffa8c2", 14);
     }
   }
 
@@ -952,7 +972,7 @@
         addAfterimage(attacker.x, attacker.y, attacker.facing, attacker.charType, "rgba(255, 220, 120, 0.7)");
         spawnParticles(target.x, target.y - 50, "#ffea88", 10, 10);
         state.combo++; state.totalDamage += 55; state.shake = 10; target.flash = 5;
-        if (gameMode === "vs_yoriichi") { state.vs.muzanHp = Math.max(0, state.vs.muzanHp - 32); target.burnTimer = Math.max(target.burnTimer, 180); }
+        if (gameMode === "vs_yoriichi") { state.vs.muzanHp = Math.max(0, state.vs.muzanHp - 36); target.burnTimer = Math.max(target.burnTimer, 200); }
       }
       if (f.timer === 30) {
         target.vx = attacker.facing * 11; target.vy = -10; target.hitstun = 60;
@@ -960,13 +980,14 @@
         spawnParticles(target.x, target.y - 50, "#ff4500", 40, 14);
         addPopup(target.x, target.y - 105, "拾参ノ型 終!", "#fff6b3", 26);
         if (gameMode === "vs_yoriichi") {
-          state.vs.thirteenthSurvived++; state.vs.muzanHp = Math.max(0, state.vs.muzanHp - 180); target.burnTimer = 260;
+          state.vs.thirteenthSurvived++; state.vs.muzanHp = Math.max(0, state.vs.muzanHp - 200); target.burnTimer = 280;
           if (state.vs.muzanHp <= 0) { f.active = false; triggerPopcornExplosion(); return; }
         }
       }
       if (f.timer <= 0) {
         f.active = false; state.usedMoves.clear(); state.lastMoveId = null;
         state.dummy.aiUsed.clear(); state.dummy.aiLastMoveId = null;
+        state.dummy.mirageReactCount = 0; // 次巡でリアクション上限リセット
         if (gameMode === "yoriichi" && yoriichiLoopMode) {
           yoriichiLap++; yoriichiQueue = [...YORIICHI_SEQUENCE]; yoriichiTimer = 8;
           state.dummy.x = Math.max(160, Math.min(W - 160, state.dummy.x));
@@ -1006,13 +1027,15 @@
     if (p.invuln > 0) p.invuln--;
     if (p.flash > 0) p.flash--;
     if (p.burnTimer > 0) p.burnTimer--;
+    if (p.shockCd > 0) p.shockCd--;
+    if (d.mirageCd > 0) d.mirageCd--;
 
     if (gameMode === "vs_yoriichi") {
       state.vs.elapsedSec = (state.frame - state.vs.startFrame) / 60;
       const isNeutral = !input.left && !input.right && !input.up && !input.down && !p.muzanMove;
       p.regenNeutralFrames = isNeutral ? p.regenNeutralFrames + 1 : 0;
       if (input.regen || p.regenNeutralFrames >= 26) {
-        const rate = p.burnTimer > 0 ? 0.16 : 0.72;
+        const rate = p.burnTimer > 0 ? 0.10 : 0.55; // 無理ゲー調整で再生量低下
         state.vs.muzanHp = Math.min(state.vs.muzanMaxHp, state.vs.muzanHp + rate);
         if (state.frame % 12 === 0) spawnParticles(p.x, p.y - 45, p.burnTimer > 0 ? "#ff4d6d" : "#ff85b3", 2, 2.5);
       }
@@ -1021,25 +1044,43 @@
         p.muzanFrame++;
         if (p.muzanMove === "whip" && p.muzanFrame >= 4 && p.muzanFrame <= 14 && p.muzanHitCount < 2) {
           if (Math.abs(d.x - (p.x + p.facing * 125)) < 110 && Math.abs(d.y - p.y) < 75) {
-            p.muzanHitCount++; const dmg = 55;
-            state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
-            state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
-            d.vx = p.facing * 6; d.flash = 4; state.hitstop = 3;
-            spawnParticles(d.x, d.y - 50, "#ff5c8a", 10, 7);
-            addPopup(d.x, d.y - 82, `${dmg}`, "#ffc2d4", 16);
-            if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+            p.muzanHitCount++;
+            // 4. 縁壱に確率無敵（22%で見切り）
+            if (Math.random() < 0.22) {
+              addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
+              addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
+            } else {
+              const dmg = 48;
+              state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
+              state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
+              d.vx = p.facing * 5.5; d.flash = 4; state.hitstop = 3;
+              spawnParticles(d.x, d.y - 50, "#ff5c8a", 10, 7);
+              addPopup(d.x, d.y - 82, `${dmg}`, "#ffc2d4", 16);
+              if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+            }
           }
         }
-        if (p.muzanMove === "shock" && p.muzanFrame === 5 && Math.hypot(d.x - p.x, d.y - p.y) < 165) {
-          const dmg = 70;
-          state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
-          state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
-          d.vx = (d.x >= p.x ? 1 : -1) * 10; d.vy = -6; d.flash = 5; state.shake = 8;
-          spawnParticles(d.x, d.y - 50, "#ff75a0", 14, 8);
-          addPopup(d.x, d.y - 86, `${dmg}`, "#ffd6e4", 17);
-          if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+        // 1. 衝撃波：発生を11Fに遅延＋硬直28Fに延長
+        if (p.muzanMove === "shock" && p.muzanFrame === 11) {
+          state.shockwaves.push({ x: p.x, y: p.y - 46, r: 18, maxR: 155, life: 18, maxLife: 18 });
+          if (Math.hypot(d.x - p.x, d.y - p.y) < 165) {
+            // 4. 縁壱に確率無敵（22%で見切り）
+            if (Math.random() < 0.22) {
+              addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
+              addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
+            } else {
+              const dmg = 60;
+              state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
+              state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
+              d.vx = (d.x >= p.x ? 1 : -1) * 9.5; d.vy = -5.5; d.flash = 5; state.shake = 8;
+              spawnParticles(d.x, d.y - 50, "#ff75a0", 14, 8);
+              addPopup(d.x, d.y - 86, `${dmg}`, "#ffd6e4", 17);
+              if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+            }
+          }
         }
-        if (p.muzanFrame >= 20) p.muzanMove = null;
+        const endFrame = p.muzanMove === "shock" ? 28 : 20;
+        if (p.muzanFrame >= endFrame) p.muzanMove = null;
       }
 
       d.aiTimer--;
@@ -1048,7 +1089,7 @@
         if (!nextId) { d.aiQueue = [...YORIICHI_SEQUENCE]; nextId = d.aiQueue.shift(); }
         if (Math.abs(p.x - d.x) > 125) { addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 90, 30, 0.5)"); d.x = p.x + (p.x > d.x ? -75 : 75); }
         triggerYoriichiMove(nextId, true);
-        d.aiTimer = nextId === 6 ? 22 : nextId === 11 ? 10 : 14;
+        d.aiTimer = nextId === 6 ? 20 : nextId === 11 ? 9 : 13;
       }
     }
 
@@ -1100,9 +1141,9 @@
           const hitCenterX = d.x + d.facing * (m.rangeX * 0.52), hitCenterY = d.y + m.offsetY;
           if (p.invuln <= 0 && Math.abs(p.x - hitCenterX) <= m.rangeX * 0.72 && Math.abs((p.y - 50) - hitCenterY) <= m.rangeY * 0.82) {
             d.hitCount++; d.hasHitCurrent = true;
-            const dmg = Math.round(m.dmg * 0.62);
+            const dmg = Math.round(m.dmg * 0.72); // 被ダメージ増加
             state.vs.muzanHp = Math.max(0, state.vs.muzanHp - dmg);
-            p.burnTimer = Math.max(p.burnTimer, 190);
+            p.burnTimer = Math.max(p.burnTimer, 200);
             p.flash = 4; p.vx = d.facing * (m.kbx * 0.75);
             state.combo++; state.hitstop = 2; state.shake = 7;
             spawnParticles(p.x, p.y - 50, "#ff3b1f", 12, 8);
@@ -1158,7 +1199,6 @@
     state.whips = state.whips.filter(w => { w.life--; return w.life > 0; });
   }
 
-  // ===== 4キャラ造形強化版 drawFighter（髪型・顔・痣・衣装・耳飾り） =====
   function drawFighter(x, y, facing, charType, flash = false, alpha = 1, tint = null, extraState = {}) {
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -1168,11 +1208,9 @@
     const t = state.frame;
     const sway = Math.sin(t * 0.14) * 2.5;
 
-    // 影
     ctx.fillStyle = "rgba(0,0,0,0.48)";
     ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
 
-    // 最終決戦無惨：背後のうねる棘付き触手（管鞭）
     if (charType === "muzan_final" && !tint) {
       for (let i = 0; i < 4; i++) {
         const wave = Math.sin(t * 0.18 + i * 1.45) * 16;
@@ -1182,13 +1220,10 @@
         ctx.moveTo(-8, -56 + i * 8);
         ctx.quadraticCurveTo(-52 + wave, -88 + i * 16, -86 + wave * 1.5, -34 + i * 16);
         ctx.stroke();
-        ctx.strokeStyle = "#b51839";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+        ctx.strokeStyle = "#b51839"; ctx.lineWidth = 1.6; ctx.stroke();
       }
     }
 
-    // 縁壱：背中に流れる長いポニーテール
     if (charType === "yoriichi") {
       ctx.fillStyle = tint || "#140d11";
       ctx.beginPath();
@@ -1196,184 +1231,102 @@
       ctx.quadraticCurveTo(-34, -84 + sway * 0.4, -44 + sway, -44);
       ctx.lineTo(-32 + sway, -40);
       ctx.quadraticCurveTo(-24, -74, -8, -76);
-      ctx.closePath();
-      ctx.fill();
+      ctx.closePath(); ctx.fill();
       if (!tint) {
-        // ポニーテール毛先の赫（赤）グラデーション
         ctx.fillStyle = "#8a161c";
         ctx.beginPath();
-        ctx.moveTo(-36 + sway * 0.7, -56);
-        ctx.lineTo(-44 + sway, -44);
-        ctx.lineTo(-32 + sway, -40);
-        ctx.lineTo(-27 + sway * 0.7, -53);
-        ctx.closePath();
-        ctx.fill();
-        // 髪結び
-        ctx.fillStyle = "#e8dfc8";
-        ctx.fillRect(-16, -87, 4, 8);
+        ctx.moveTo(-36 + sway * 0.7, -56); ctx.lineTo(-44 + sway, -44);
+        ctx.lineTo(-32 + sway, -40); ctx.lineTo(-27 + sway * 0.7, -53);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#e8dfc8"; ctx.fillRect(-16, -87, 4, 8);
       }
     }
 
-    // 脚・草履/靴
     ctx.fillStyle = tint || (charType === "muzan_final" ? "#191b22" : "#180d0c");
-    ctx.fillRect(-13, -25, 9, 25);
-    ctx.fillRect(4, -25, 9, 25);
+    ctx.fillRect(-13, -25, 9, 25); ctx.fillRect(4, -25, 9, 25);
     if (!tint && (charType === "tanjiro" || charType === "yoriichi")) {
-      ctx.fillStyle = "#e6dcc8";
-      ctx.fillRect(-13, -10, 9, 7);
-      ctx.fillRect(4, -10, 9, 7);
+      ctx.fillStyle = "#e6dcc8"; ctx.fillRect(-13, -10, 9, 7); ctx.fillRect(4, -10, 9, 7);
     }
 
-    // 胴体・羽織・帯
     if (charType === "tanjiro") {
-      // 黒い隊服
-      ctx.fillStyle = tint || (flash ? "#fff" : "#181414");
-      ctx.fillRect(-14, -68, 28, 43);
-      // 緑×黒の市松羽織
-      ctx.fillStyle = tint || (flash ? "#fff" : "#166b41");
-      ctx.fillRect(-17, -68, 34, 41);
+      ctx.fillStyle = tint || (flash ? "#fff" : "#181414"); ctx.fillRect(-14, -68, 28, 43);
+      ctx.fillStyle = tint || (flash ? "#fff" : "#166b41"); ctx.fillRect(-17, -68, 34, 41);
       if (!tint) {
         ctx.fillStyle = "#161616";
-        for (let r = 0; r < 4; r++) {
-          for (let c = 0; c < 4; c++) {
-            if ((r + c) % 2 === 0) ctx.fillRect(-17 + c * 8.5, -68 + r * 10.2, 8.5, 10.2);
-          }
-        }
-        // 白い帯
-        ctx.fillStyle = "#f2ede0";
-        ctx.fillRect(-15, -34, 30, 5);
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if ((r + c) % 2 === 0) ctx.fillRect(-17 + c * 8.5, -68 + r * 10.2, 8.5, 10.2);
+        ctx.fillStyle = "#f2ede0"; ctx.fillRect(-15, -34, 30, 5);
       }
     } else if (charType === "yoriichi") {
-      // 黒い袴・着物
-      ctx.fillStyle = tint || (flash ? "#fff" : "#1a1316");
-      ctx.fillRect(-15, -69, 30, 44);
-      // えんじ色の羽織（両脇に大きく）
+      ctx.fillStyle = tint || (flash ? "#fff" : "#1a1316"); ctx.fillRect(-15, -69, 30, 44);
       ctx.fillStyle = tint || (flash ? "#fff" : "#7c1821");
-      ctx.fillRect(-19, -70, 14, 44);
-      ctx.fillRect(6, -70, 13, 44);
-      if (!tint) {
-        ctx.fillStyle = "#e8dfc8";
-        ctx.fillRect(-14, -36, 28, 5);
-      }
+      ctx.fillRect(-19, -70, 14, 44); ctx.fillRect(6, -70, 13, 44);
+      if (!tint) { ctx.fillStyle = "#e8dfc8"; ctx.fillRect(-14, -36, 28, 5); }
     } else if (charType === "muzan_final") {
-      // 白いベスト・シャツ＋黒のズボン
-      ctx.fillStyle = tint || (flash ? "#fff" : "#eef0f5");
-      ctx.fillRect(-15, -69, 30, 44);
-      ctx.fillStyle = tint || "#1b1d24";
-      ctx.fillRect(-6, -69, 12, 44);
+      ctx.fillStyle = tint || (flash ? "#fff" : "#eef0f5"); ctx.fillRect(-15, -69, 30, 44);
+      ctx.fillStyle = tint || "#1b1d24"; ctx.fillRect(-6, -69, 12, 44);
       if (!tint) {
-        // 胸・腕に開いた赤い裂け目（口）
         ctx.fillStyle = "#b80f2e";
         ctx.beginPath(); ctx.ellipse(-10, -52, 4, 2, 0.3, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(10, -48, 4.5, 2, -0.3, 0, Math.PI * 2); ctx.fill();
       }
     } else {
-      // muzan_past：縁壱対峙時の和装（黒着物＋深い紫帯）
-      ctx.fillStyle = tint || (flash ? "#fff" : "#221017");
-      ctx.fillRect(-17, -69, 34, 45);
+      ctx.fillStyle = tint || (flash ? "#fff" : "#221017"); ctx.fillRect(-17, -69, 34, 45);
       if (!tint) {
-        ctx.strokeStyle = "#5c1628";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#5c1628"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(-10, -69); ctx.lineTo(2, -45); ctx.lineTo(10, -69); ctx.stroke();
-        ctx.fillStyle = "#4d1f3a";
-        ctx.fillRect(-16, -37, 32, 6);
+        ctx.fillStyle = "#4d1f3a"; ctx.fillRect(-16, -37, 32, 6);
       }
     }
 
-    // 頭部（輪郭）
     const skin = tint || (flash ? "#fff" : (charType === "muzan_final" || charType === "muzan_past" ? "#e8eaf2" : "#ffd6b0"));
-    ctx.fillStyle = skin;
-    ctx.beginPath(); ctx.arc(0, -82, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, -82, 13, 0, Math.PI * 2); ctx.fill();
 
     if (!tint) {
-      // 目
       if (charType === "tanjiro") {
-        ctx.fillStyle = "#6e161d";
-        ctx.beginPath(); ctx.ellipse(6, -81, 2.4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#6e161d"; ctx.beginPath(); ctx.ellipse(6, -81, 2.4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fff"; ctx.fillRect(6.5, -83, 1.2, 1.2);
       } else if (charType === "yoriichi") {
-        ctx.fillStyle = "#8a1621";
-        ctx.fillRect(3, -82, 6, 2.5);
+        ctx.fillStyle = "#8a1621"; ctx.fillRect(3, -82, 6, 2.5);
         ctx.fillStyle = "#fff5cc"; ctx.fillRect(5, -81.5, 1.5, 1.5);
       } else {
-        // 無惨：冷酷な赤い縦瞳孔
-        ctx.fillStyle = "#d90429";
-        ctx.beginPath(); ctx.ellipse(6, -81, 2.8, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#110407";
-        ctx.fillRect(6, -83, 1, 4);
+        ctx.fillStyle = "#d90429"; ctx.beginPath(); ctx.ellipse(6, -81, 2.8, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#110407"; ctx.fillRect(6, -83, 1, 4);
       }
 
-      // ===== 髪型の作り込み =====
       if (charType === "tanjiro") {
-        // 逆立つ黒髪＋毛先の赤み
         ctx.fillStyle = "#1c1113";
         ctx.beginPath();
-        ctx.moveTo(-14, -82);
-        ctx.lineTo(-19, -92); ctx.lineTo(-11, -93);
-        ctx.lineTo(-13, -104); ctx.lineTo(-4, -97);
-        ctx.lineTo(1, -108); ctx.lineTo(7, -96);
-        ctx.lineTo(15, -101); ctx.lineTo(13, -89);
-        ctx.lineTo(16, -83); ctx.lineTo(9, -86);
-        ctx.lineTo(3, -88); ctx.lineTo(-6, -86);
-        ctx.closePath();
-        ctx.fill();
-        // 毛先の赫色ハイライト
+        ctx.moveTo(-14, -82); ctx.lineTo(-19, -92); ctx.lineTo(-11, -93);
+        ctx.lineTo(-13, -104); ctx.lineTo(-4, -97); ctx.lineTo(1, -108); ctx.lineTo(7, -96);
+        ctx.lineTo(15, -101); ctx.lineTo(13, -89); ctx.lineTo(16, -83); ctx.lineTo(9, -86);
+        ctx.lineTo(3, -88); ctx.lineTo(-6, -86); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#7a1a20";
-        ctx.beginPath();
-        ctx.moveTo(-19, -92); ctx.lineTo(-13, -95); ctx.lineTo(-12, -89); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(1, -108); ctx.lineTo(5, -100); ctx.lineTo(0, -99); ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(15, -101); ctx.lineTo(10, -94); ctx.lineTo(13, -92); ctx.fill();
-        // 額の炎型の痣（左額）
+        ctx.beginPath(); ctx.moveTo(-19, -92); ctx.lineTo(-13, -95); ctx.lineTo(-12, -89); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(1, -108); ctx.lineTo(5, -100); ctx.lineTo(0, -99); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(15, -101); ctx.lineTo(10, -94); ctx.lineTo(13, -92); ctx.fill();
         ctx.fillStyle = "#8f131b";
-        ctx.beginPath();
-        ctx.moveTo(1, -91); ctx.lineTo(5, -94); ctx.lineTo(7, -89); ctx.lineTo(3, -87);
-        ctx.closePath(); ctx.fill();
-        // 花札の耳飾り
-        ctx.fillStyle = "#fff8ee";
-        ctx.fillRect(-1, -78 + sway * 0.25, 4, 8);
-        ctx.fillStyle = "#d62828";
-        ctx.fillRect(0, -76 + sway * 0.25, 2, 4);
+        ctx.beginPath(); ctx.moveTo(1, -91); ctx.lineTo(5, -94); ctx.lineTo(7, -89); ctx.lineTo(3, -87); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff8ee"; ctx.fillRect(-1, -78 + sway * 0.25, 4, 8);
+        ctx.fillStyle = "#d62828"; ctx.fillRect(0, -76 + sway * 0.25, 2, 4);
       } else if (charType === "yoriichi") {
-        // 額を割って広がる鋭い長髪
         ctx.fillStyle = "#160f12";
         ctx.beginPath();
-        ctx.moveTo(-15, -80);
-        ctx.lineTo(-19, -92); ctx.lineTo(-11, -98);
-        ctx.lineTo(-2, -102); ctx.lineTo(8, -98);
-        ctx.lineTo(16, -90); ctx.lineTo(14, -77);
-        ctx.lineTo(10, -83); ctx.lineTo(4, -89);
-        ctx.lineTo(-5, -88); ctx.lineTo(-12, -77);
-        ctx.closePath();
-        ctx.fill();
-        // 炎型の痣
+        ctx.moveTo(-15, -80); ctx.lineTo(-19, -92); ctx.lineTo(-11, -98);
+        ctx.lineTo(-2, -102); ctx.lineTo(8, -98); ctx.lineTo(16, -90); ctx.lineTo(14, -77);
+        ctx.lineTo(10, -83); ctx.lineTo(4, -89); ctx.lineTo(-5, -88); ctx.lineTo(-12, -77); ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#9e141e";
-        ctx.beginPath();
-        ctx.moveTo(1, -92); ctx.lineTo(6, -95); ctx.lineTo(8, -89); ctx.lineTo(2, -87);
-        ctx.closePath(); ctx.fill();
-        // 花札の耳飾り
-        ctx.fillStyle = "#fff8ee";
-        ctx.fillRect(-2, -78 + sway * 0.25, 4, 8);
-        ctx.fillStyle = "#d62828";
-        ctx.fillRect(-1, -76 + sway * 0.25, 2, 4);
+        ctx.beginPath(); ctx.moveTo(1, -92); ctx.lineTo(6, -95); ctx.lineTo(8, -89); ctx.lineTo(2, -87); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff8ee"; ctx.fillRect(-2, -78 + sway * 0.25, 4, 8);
+        ctx.fillStyle = "#d62828"; ctx.fillRect(-1, -76 + sway * 0.25, 2, 4);
       } else if (charType === "muzan_final") {
-        // 大きく逆立ち爆発する白〜銀のボリューム髪
         ctx.fillStyle = "#f2f5fc";
         ctx.beginPath();
-        ctx.moveTo(-15, -82);
-        ctx.lineTo(-27, -92); ctx.lineTo(-18, -96);
-        ctx.lineTo(-24, -109); ctx.lineTo(-11, -104);
-        ctx.lineTo(-7, -118); ctx.lineTo(1, -105);
-        ctx.lineTo(10, -117); ctx.lineTo(12, -103);
-        ctx.lineTo(24, -106); ctx.lineTo(16, -94);
-        ctx.lineTo(22, -86); ctx.lineTo(12, -86);
-        ctx.lineTo(4, -89); ctx.lineTo(-6, -88);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(-15, -82); ctx.lineTo(-27, -92); ctx.lineTo(-18, -96);
+        ctx.lineTo(-24, -109); ctx.lineTo(-11, -104); ctx.lineTo(-7, -118); ctx.lineTo(1, -105);
+        ctx.lineTo(10, -117); ctx.lineTo(12, -103); ctx.lineTo(24, -106); ctx.lineTo(16, -94);
+        ctx.lineTo(22, -86); ctx.lineTo(12, -86); ctx.lineTo(4, -89); ctx.lineTo(-6, -88); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = "#c7d0e0"; ctx.lineWidth = 1.2; ctx.stroke();
       } else {
-        // muzan_past：波打つウェーブの黒長髪
         ctx.fillStyle = "#120a0e";
         ctx.beginPath();
         ctx.moveTo(-17, -64 + sway * 0.3);
@@ -1382,36 +1335,26 @@
         ctx.quadraticCurveTo(18, -82, 13, -72);
         ctx.lineTo(9, -82);
         ctx.quadraticCurveTo(3, -90, -5, -86);
-        ctx.lineTo(-10, -64 + sway * 0.3);
-        ctx.closePath();
-        ctx.fill();
+        ctx.lineTo(-10, -64 + sway * 0.3); ctx.closePath(); ctx.fill();
       }
     }
 
-    // 赫刀の灼熱傷（ひび割れ・発光ライン）
     if (extraState.burnTimer > 0 && !tint) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, extraState.burnTimer / 60);
-      ctx.strokeStyle = "#ff2442";
-      ctx.shadowColor = "#ff4500";
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = 2.5;
+      ctx.save(); ctx.globalAlpha = Math.min(1, extraState.burnTimer / 60);
+      ctx.strokeStyle = "#ff2442"; ctx.shadowColor = "#ff4500"; ctx.shadowBlur = 10; ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(-10, -60); ctx.lineTo(3, -52); ctx.lineTo(-4, -40); ctx.lineTo(10, -32);
       ctx.moveTo(8, -76); ctx.lineTo(0, -64); ctx.lineTo(9, -56);
-      ctx.stroke();
-      ctx.restore();
+      ctx.stroke(); ctx.restore();
     }
 
-    // 日輪刀（炭治郎・縁壱）
     if (charType === "tanjiro" || charType === "yoriichi") {
       const isCrimson = charType === "yoriichi";
       ctx.strokeStyle = tint || (isCrimson ? "#ff4d1a" : "#2e2020");
       ctx.lineWidth = isCrimson ? 5 : 4;
       ctx.beginPath(); ctx.moveTo(8, -48); ctx.lineTo(54, -72); ctx.stroke();
       ctx.strokeStyle = isCrimson ? "#fff4b8" : "#ff8c42";
-      ctx.lineWidth = isCrimson ? 2.2 : 1.2;
-      ctx.stroke();
+      ctx.lineWidth = isCrimson ? 2.2 : 1.2; ctx.stroke();
     }
 
     ctx.restore();
