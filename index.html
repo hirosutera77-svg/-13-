@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>日の呼吸（ヒノカミ神楽）コンボ検証【スティック＆12ボタン方向対応】</title>
+<title>日の呼吸（ヒノカミ神楽）コンボ検証【スティック＆コンパクトステージ】</title>
 <style>
   * {
     box-sizing: border-box;
@@ -29,7 +29,7 @@
   }
   #app {
     width: 100%;
-    max-width: 960px;
+    max-width: 780px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -46,7 +46,7 @@
     flex-wrap: wrap;
   }
   header h1 {
-    font-size: clamp(12px, 3.2vw, 16px);
+    font-size: clamp(12px, 3.2vw, 15px);
     color: #ffca64;
     text-shadow: 0 0 10px rgba(255, 110, 20, 0.7);
     white-space: nowrap;
@@ -93,7 +93,7 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 880 / 420;
+    aspect-ratio: 680 / 370;
   }
   .checklist {
     display: grid;
@@ -142,6 +142,7 @@
     flex-direction: column;
     align-items: center;
     gap: 5px;
+    flex-shrink: 0;
   }
   .dir-toggle {
     background: #2b1d1a;
@@ -155,8 +156,8 @@
   }
   .dpad {
     display: grid;
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(3, 44px);
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(3, 42px);
     gap: 4px;
   }
   .pad-btn {
@@ -164,7 +165,7 @@
     border: 1px solid #753425;
     border-radius: 8px;
     color: #ffd8b0;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: bold;
     display: flex;
     align-items: center;
@@ -184,8 +185,8 @@
     color: #9e7060;
   }
   .stick-base {
-    width: 140px;
-    height: 140px;
+    width: 132px;
+    height: 132px;
     border-radius: 50%;
     background: radial-gradient(circle, #2a130f 20%, #170a08 75%);
     border: 2px solid #8a3a24;
@@ -193,8 +194,8 @@
     touch-action: none;
   }
   .stick-knob {
-    width: 54px;
-    height: 54px;
+    width: 50px;
+    height: 50px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #ffb74d, #d84315);
     border: 2px solid #fff3d6;
@@ -207,7 +208,7 @@
   }
   .cmd-info {
     flex: 1;
-    min-width: 130px;
+    min-width: 120px;
     font-size: 11px;
     color: #e6c2a8;
     background: #200d0a;
@@ -223,11 +224,11 @@
     align-items: center;
   }
   .act-btn {
-    width: 66px;
-    height: 66px;
+    width: 64px;
+    height: 64px;
     border-radius: 50%;
     font-weight: bold;
-    font-size: 14px;
+    font-size: 13px;
     color: #fff;
     border: 2px solid #ffd88a;
     cursor: pointer;
@@ -243,15 +244,15 @@
   .act-btn.b-btn {
     background: linear-gradient(180deg, #ff5e00, #9e1600);
     box-shadow: 0 0 16px rgba(255, 90, 20, 0.6);
-    width: 76px;
-    height: 76px;
+    width: 74px;
+    height: 74px;
     font-size: 20px;
   }
   .act-btn:active, .act-btn.active {
     transform: scale(0.92);
     filter: brightness(1.25);
   }
-  /* 12ボタン式 + 方向キー */
+  /* 12ボタン式 + 方向パッド/スティック */
   .move-mode-wrap {
     display: none;
     gap: 8px;
@@ -264,12 +265,19 @@
   .move-mode-wrap.show { display: flex; }
   .mini-dpad {
     display: grid;
-    grid-template-columns: repeat(3, 38px);
-    grid-template-rows: repeat(3, 38px);
+    grid-template-columns: repeat(3, 36px);
+    grid-template-rows: repeat(3, 36px);
     gap: 3px;
-    flex-shrink: 0;
   }
-  .mini-dpad .pad-btn { font-size: 13px; border-radius: 6px; }
+  .mini-dpad .pad-btn { font-size: 12px; border-radius: 6px; }
+  .mini-stick {
+    width: 114px;
+    height: 114px;
+  }
+  .mini-stick .stick-knob {
+    width: 42px;
+    height: 42px;
+  }
   .move-grid {
     flex: 1;
     display: grid;
@@ -281,7 +289,7 @@
     border: 1px solid #6b2c1d;
     border-radius: 8px;
     padding: 6px 5px;
-    min-height: 50px;
+    min-height: 48px;
     color: #ffd8b0;
     cursor: pointer;
     text-align: left;
@@ -307,14 +315,13 @@
     .move-grid { grid-template-columns: repeat(4, 1fr); }
   }
   @media (max-width: 640px) {
-    canvas { aspect-ratio: 880 / 500; }
+    canvas { aspect-ratio: 680 / 430; }
     .pad-area { flex-wrap: wrap; justify-content: center; }
     .cmd-info { order: 3; width: 100%; font-size: 10px; }
     .move-mode-wrap { flex-direction: column; }
     .move-grid { width: 100%; grid-template-columns: repeat(3, 1fr); }
-    .dpad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); }
-    .act-btn { width: 60px; height: 60px; font-size: 13px; }
-    .act-btn.b-btn { width: 72px; height: 72px; }
+    .act-btn { width: 58px; height: 58px; font-size: 13px; }
+    .act-btn.b-btn { width: 70px; height: 70px; }
   }
 </style>
 </head>
@@ -330,7 +337,7 @@
   </header>
 
   <div class="stage-wrap">
-    <canvas id="game" width="880" height="420"></canvas>
+    <canvas id="game" width="680" height="370"></canvas>
   </div>
 
   <div id="checklist" class="checklist"></div>
@@ -338,8 +345,8 @@
   <!-- コマンド式パッド -->
   <div id="pad-area" class="pad-area">
     <div class="dir-box">
-      <button id="btn-dir-type" class="dir-toggle">操作: 十字</button>
-      <div id="dpad-cmd" class="dpad">
+      <button class="dir-toggle btn-dir-type">操作: 十字</button>
+      <div class="dpad dpad-view">
         <button class="pad-btn" data-dir="ul">↖</button>
         <button class="pad-btn" data-dir="u">↑</button>
         <button class="pad-btn" data-dir="ur">↗</button>
@@ -350,8 +357,8 @@
         <button class="pad-btn" data-dir="d">↓</button>
         <button class="pad-btn" data-dir="dr">↘</button>
       </div>
-      <div id="stick-cmd" class="stick-base hidden">
-        <div id="stick-knob" class="stick-knob"></div>
+      <div class="stick-base stick-view hidden">
+        <div class="stick-knob"></div>
       </div>
     </div>
 
@@ -367,18 +374,24 @@
     </div>
   </div>
 
-  <!-- 12ボタン式 + 方向キー -->
+  <!-- 12ボタン式 + 方向パッド/スティック -->
   <div id="move-mode-wrap" class="move-mode-wrap">
-    <div class="mini-dpad">
-      <button class="pad-btn" data-dir="ul">↖</button>
-      <button class="pad-btn" data-dir="u">↑</button>
-      <button class="pad-btn" data-dir="ur">↗</button>
-      <button class="pad-btn" data-dir="l">←</button>
-      <button id="btn-mini-jump" class="pad-btn pad-center">JMP</button>
-      <button class="pad-btn" data-dir="r">→</button>
-      <button class="pad-btn" data-dir="dl">↙</button>
-      <button class="pad-btn" data-dir="d">↓</button>
-      <button class="pad-btn" data-dir="dr">↘</button>
+    <div class="dir-box">
+      <button class="dir-toggle btn-dir-type">操作: 十字</button>
+      <div class="mini-dpad dpad-view">
+        <button class="pad-btn" data-dir="ul">↖</button>
+        <button class="pad-btn" data-dir="u">↑</button>
+        <button class="pad-btn" data-dir="ur">↗</button>
+        <button class="pad-btn" data-dir="l">←</button>
+        <button id="btn-mini-jump" class="pad-btn pad-center">JMP</button>
+        <button class="pad-btn" data-dir="r">→</button>
+        <button class="pad-btn" data-dir="dl">↙</button>
+        <button class="pad-btn" data-dir="d">↓</button>
+        <button class="pad-btn" data-dir="dr">↘</button>
+      </div>
+      <div class="stick-base mini-stick stick-view hidden">
+        <div class="stick-knob"></div>
+      </div>
     </div>
     <div id="move-grid" class="move-grid"></div>
   </div>
@@ -391,24 +404,24 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const GROUND_Y = 365;
-  const LEFT_WALL = 36;
-  const RIGHT_WALL = W - 36;
+  const GROUND_Y = 322;
+  const LEFT_WALL = 28;
+  const RIGHT_WALL = W - 28;
   const GRAVITY = 0.72;
 
   const MOVES = [
-    { id: 1, key: "1", code: ["Digit1"], cmd: "地上N+B", name: "円舞", role: "突進・横斜め斬り", dur: 28, hitStart: 6, hitEnd: 16, cancelFrom: 7, whiffCancel: false, dmg: 95, hitstop: 5, hitstun: 36, vxSelf: 12, vySelf: 0, kbx: 5.0, kby: -3.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 115, rangeY: 85, offsetY: -50, color: "#ff6a00", trailType: "arc_slash" },
-    { id: 2, key: "2", code: ["Digit2"], cmd: "地上↑+B", name: "碧羅の天", role: "打ち上げ縦回転", dur: 32, hitStart: 6, hitEnd: 18, cancelFrom: 8, whiffCancel: false, dmg: 105, hitstop: 6, hitstun: 44, vxSelf: 4.5, vySelf: -7.5, kbx: 2.0, kby: -15.0, wallBounce: false, groundBounce: false, hits: 1, rangeX: 105, rangeY: 135, offsetY: -75, color: "#ff9d00", trailType: "vertical_ring" },
-    { id: 3, key: "3", code: ["Digit3"], cmd: "地上横+B", name: "烈日紅鏡", role: "二連水平斬り", dur: 30, hitStart: 5, hitEnd: 20, cancelFrom: 12, whiffCancel: false, dmg: 65, hitstop: 4, hitstun: 36, vxSelf: 7.5, vySelf: 0, kbx: 5.5, kby: -2.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 140, rangeY: 75, offsetY: -50, color: "#ff2a00", trailType: "double_h" },
-    { id: 4, key: "4", code: ["Digit4"], cmd: "空中斜下+B", name: "灼骨炎陽", role: "回転・壁バウンド", dur: 34, hitStart: 7, hitEnd: 20, cancelFrom: 9, whiffCancel: false, dmg: 120, hitstop: 7, hitstun: 48, vxSelf: 5.5, vySelf: -2, kbx: 14.5, kby: -6.5, wallBounce: true, groundBounce: false, hits: 1, rangeX: 140, rangeY: 125, offsetY: -55, color: "#ff4800", trailType: "whirl_fire" },
-    { id: 5, key: "5", code: ["Digit5"], cmd: "地上↓+B", name: "陽華突", role: "長リーチ前突き", dur: 28, hitStart: 6, hitEnd: 15, cancelFrom: 7, whiffCancel: false, dmg: 90, hitstop: 5, hitstun: 40, vxSelf: 9.5, vySelf: 0, kbx: 2.0, kby: -9.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 200, rangeY: 60, offsetY: -50, color: "#ffba00", trailType: "thrust" },
-    { id: 6, key: "6", code: ["Digit6"], cmd: "空中横+B", name: "日暈の龍", role: "炎龍多段突進", dur: 38, hitStart: 4, hitEnd: 28, cancelFrom: 14, whiffCancel: false, dmg: 48, hitstop: 3, hitstun: 34, vxSelf: 14, vySelf: -1.5, kbx: 4.0, kby: -5.5, wallBounce: false, groundBounce: false, hits: 4, rangeX: 130, rangeY: 95, offsetY: -55, color: "#ff3300", trailType: "dragon" },
-    { id: 7, key: "7", code: ["Digit7"], cmd: "空中↑+B", name: "斜陽転身", role: "空中逆さ斬り", dur: 32, hitStart: 8, hitEnd: 19, cancelFrom: 9, whiffCancel: true, dmg: 100, hitstop: 5, hitstun: 40, vxSelf: 6.5, vySelf: -12.0, kbx: 3.0, kby: -8.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 115, rangeY: 110, offsetY: -55, color: "#ff7700", trailType: "invert_arc" },
-    { id: 8, key: "8", code: ["Digit8"], cmd: "空中斜上+B", name: "飛輪陽炎", role: "変則軌道斬撃", dur: 30, hitStart: 7, hitEnd: 18, cancelFrom: 8, whiffCancel: false, dmg: 95, hitstop: 5, hitstun: 38, vxSelf: 8.5, vySelf: -2, kbx: 2.8, kby: -9.0, wallBounce: false, groundBounce: false, hits: 2, rangeX: 125, rangeY: 100, offsetY: -55, color: "#ff5511", trailType: "wavy" },
-    { id: 9, key: "9", code: ["Digit9"], cmd: "地上斜上+B", name: "輝輝恩光", role: "螺旋上昇斬り", dur: 34, hitStart: 6, hitEnd: 22, cancelFrom: 10, whiffCancel: false, dmg: 60, hitstop: 4, hitstun: 44, vxSelf: 4.5, vySelf: -13.0, kbx: 2.0, kby: -13.0, wallBounce: false, groundBounce: false, hits: 2, rangeX: 115, rangeY: 140, offsetY: -65, color: "#ffd000", trailType: "spiral" },
-    { id: 10, key: "0", code: ["Digit0"], cmd: "空中↓+B", name: "火車", role: "床バウンド振下", dur: 34, hitStart: 8, hitEnd: 22, cancelFrom: 10, whiffCancel: false, dmg: 125, hitstop: 7, hitstun: 48, vxSelf: 6.5, vySelf: 12.0, kbx: 2.5, kby: 16.5, wallBounce: false, groundBounce: true, hits: 1, rangeX: 120, rangeY: 125, offsetY: -45, color: "#ff2200", trailType: "wheel_down" },
-    { id: 11, key: "-", code: ["Minus"], cmd: "地上斜下+B", name: "幻日虹", role: "無敵＆裏回り", dur: 18, hitStart: -1, hitEnd: -1, cancelFrom: 4, whiffCancel: true, dmg: 0, hitstop: 0, hitstun: 0, vxSelf: 20, vySelf: -2, kbx: 0, kby: 0, wallBounce: false, groundBounce: false, hits: 0, rangeX: 0, rangeY: 0, offsetY: 0, color: "#ff9955", trailType: "mirage" },
-    { id: 12, key: "^", code: ["Equal", "Caret", "BracketLeft"], cmd: "空中N+B", name: "炎舞", role: "素早い二連撃", dur: 24, hitStart: 4, hitEnd: 16, cancelFrom: 8, whiffCancel: true, dmg: 60, hitstop: 4, hitstun: 36, vxSelf: 7.5, vySelf: 0, kbx: 3.0, kby: -6.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 115, rangeY: 95, offsetY: -50, color: "#ffaa00", trailType: "twin_flame" }
+    { id: 1, key: "1", code: ["Digit1"], cmd: "地上N+B", name: "円舞", role: "突進・横斜め斬り", dur: 26, hitStart: 5, hitEnd: 15, cancelFrom: 6, whiffCancel: false, dmg: 95, hitstop: 4, hitstun: 44, vxSelf: 10, vySelf: 0, kbx: 4.2, kby: -3.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 105, rangeY: 85, offsetY: -50, color: "#ff6a00", trailType: "arc_slash" },
+    { id: 2, key: "2", code: ["Digit2"], cmd: "地上↑+B", name: "碧羅の天", role: "打ち上げ縦回転", dur: 30, hitStart: 5, hitEnd: 17, cancelFrom: 7, whiffCancel: false, dmg: 105, hitstop: 5, hitstun: 52, vxSelf: 4, vySelf: -7.5, kbx: 1.8, kby: -14.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 98, rangeY: 130, offsetY: -72, color: "#ff9d00", trailType: "vertical_ring" },
+    { id: 3, key: "3", code: ["Digit3"], cmd: "地上横+B", name: "烈日紅鏡", role: "二連水平斬り", dur: 28, hitStart: 5, hitEnd: 19, cancelFrom: 11, whiffCancel: false, dmg: 65, hitstop: 4, hitstun: 44, vxSelf: 6.5, vySelf: 0, kbx: 4.5, kby: -2.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 125, rangeY: 75, offsetY: -50, color: "#ff2a00", trailType: "double_h" },
+    { id: 4, key: "4", code: ["Digit4"], cmd: "空中斜下+B", name: "灼骨炎陽", role: "回転・壁バウンド", dur: 32, hitStart: 6, hitEnd: 19, cancelFrom: 8, whiffCancel: false, dmg: 120, hitstop: 6, hitstun: 56, vxSelf: 5, vySelf: -2, kbx: 12.5, kby: -6.5, wallBounce: true, groundBounce: false, hits: 1, rangeX: 125, rangeY: 120, offsetY: -55, color: "#ff4800", trailType: "whirl_fire" },
+    { id: 5, key: "5", code: ["Digit5"], cmd: "地上↓+B", name: "陽華突", role: "長リーチ前突き", dur: 26, hitStart: 5, hitEnd: 14, cancelFrom: 6, whiffCancel: false, dmg: 90, hitstop: 4, hitstun: 48, vxSelf: 8.5, vySelf: 0, kbx: 1.8, kby: -9.0, wallBounce: false, groundBounce: false, hits: 1, rangeX: 170, rangeY: 60, offsetY: -50, color: "#ffba00", trailType: "thrust" },
+    { id: 6, key: "6", code: ["Digit6"], cmd: "空中横+B", name: "日暈の龍", role: "炎龍多段突進", dur: 34, hitStart: 4, hitEnd: 26, cancelFrom: 12, whiffCancel: false, dmg: 48, hitstop: 3, hitstun: 44, vxSelf: 11.5, vySelf: -1.5, kbx: 3.4, kby: -5.5, wallBounce: false, groundBounce: false, hits: 4, rangeX: 115, rangeY: 95, offsetY: -55, color: "#ff3300", trailType: "dragon" },
+    { id: 7, key: "7", code: ["Digit7"], cmd: "空中↑+B", name: "斜陽転身", role: "空中逆さ斬り", dur: 30, hitStart: 7, hitEnd: 18, cancelFrom: 8, whiffCancel: true, dmg: 100, hitstop: 4, hitstun: 48, vxSelf: 6, vySelf: -11.5, kbx: 2.5, kby: -8.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 105, rangeY: 105, offsetY: -55, color: "#ff7700", trailType: "invert_arc" },
+    { id: 8, key: "8", code: ["Digit8"], cmd: "空中斜上+B", name: "飛輪陽炎", role: "変則軌道斬撃", dur: 28, hitStart: 6, hitEnd: 17, cancelFrom: 7, whiffCancel: false, dmg: 95, hitstop: 4, hitstun: 48, vxSelf: 7.5, vySelf: -2, kbx: 2.4, kby: -9.0, wallBounce: false, groundBounce: false, hits: 2, rangeX: 115, rangeY: 95, offsetY: -55, color: "#ff5511", trailType: "wavy" },
+    { id: 9, key: "9", code: ["Digit9"], cmd: "地上斜上+B", name: "輝輝恩光", role: "螺旋上昇斬り", dur: 32, hitStart: 5, hitEnd: 20, cancelFrom: 9, whiffCancel: false, dmg: 60, hitstop: 4, hitstun: 52, vxSelf: 4, vySelf: -12.5, kbx: 1.8, kby: -12.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 105, rangeY: 135, offsetY: -62, color: "#ffd000", trailType: "spiral" },
+    { id: 10, key: "0", code: ["Digit0"], cmd: "空中↓+B", name: "火車", role: "床バウンド振下", dur: 32, hitStart: 7, hitEnd: 20, cancelFrom: 9, whiffCancel: false, dmg: 125, hitstop: 6, hitstun: 56, vxSelf: 5.5, vySelf: 11.5, kbx: 2.0, kby: 15.5, wallBounce: false, groundBounce: true, hits: 1, rangeX: 110, rangeY: 120, offsetY: -45, color: "#ff2200", trailType: "wheel_down" },
+    { id: 11, key: "-", code: ["Minus"], cmd: "地上斜下+B", name: "幻日虹", role: "無敵＆裏回り", dur: 16, hitStart: -1, hitEnd: -1, cancelFrom: 3, whiffCancel: true, dmg: 0, hitstop: 0, hitstun: 0, vxSelf: 18, vySelf: -2, kbx: 0, kby: 0, wallBounce: false, groundBounce: false, hits: 0, rangeX: 0, rangeY: 0, offsetY: 0, color: "#ff9955", trailType: "mirage" },
+    { id: 12, key: "^", code: ["Equal", "Caret", "BracketLeft"], cmd: "空中N+B", name: "炎舞", role: "素早い二連撃", dur: 22, hitStart: 4, hitEnd: 15, cancelFrom: 7, whiffCancel: true, dmg: 60, hitstop: 3, hitstun: 44, vxSelf: 6.5, vySelf: 0, kbx: 2.5, kby: -6.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 105, rangeY: 95, offsetY: -50, color: "#ffaa00", trailType: "twin_flame" }
   ];
 
   const input = { left: false, right: false, up: false, down: false };
@@ -427,11 +440,11 @@
       finisher: { active: false, timer: 0, cuts: [] },
       particles: [], trails: [], afterimages: [], popups: [],
       player: {
-        x: 265, y: GROUND_Y, vx: 0, vy: 0, facing: 1,
+        x: 215, y: GROUND_Y, vx: 0, vy: 0, facing: 1,
         jumpsLeft: 2, move: null, moveFrame: 0, hitCount: 0, hasHitCurrent: false, invuln: 0
       },
       dummy: {
-        x: 565, y: GROUND_Y, vx: 0, vy: 0, facing: -1,
+        x: 455, y: GROUND_Y, vx: 0, vy: 0, facing: -1,
         hitstun: 0, flash: 0, air: false,
         pendingWallBounce: false, pendingGroundBounce: false
       }
@@ -487,7 +500,6 @@
     moveGridEl.appendChild(btn);
   });
 
-  // 操作方式切替（コマンド / 12ボタン）
   const btnMode = document.getElementById("btn-mode");
   const padArea = document.getElementById("pad-area");
   const moveModeWrap = document.getElementById("move-mode-wrap");
@@ -498,64 +510,55 @@
     moveModeWrap.classList.toggle("show", !commandMode);
   });
 
-  // 十字 / スティック切替
-  const btnDirType = document.getElementById("btn-dir-type");
-  const dpadCmd = document.getElementById("dpad-cmd");
-  const stickCmd = document.getElementById("stick-cmd");
-  const stickKnob = document.getElementById("stick-knob");
-  btnDirType.addEventListener("click", () => {
-    stickMode = !stickMode;
-    btnDirType.textContent = stickMode ? "操作: スティック" : "操作: 十字";
-    dpadCmd.classList.toggle("hidden", stickMode);
-    stickCmd.classList.toggle("hidden", !stickMode);
-    input.left = input.right = input.up = input.down = false;
-    stickKnob.style.transform = "translate(-50%, -50%)";
-    updateNextMoveLabel();
-  });
-
-  // アナログスティック操作
-  let stickPointerId = null;
-  function updateStickFromClient(clientX, clientY) {
-    const rect = stickCmd.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.34;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-    stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-
-    const nx = dx / maxR;
-    const ny = dy / maxR;
-    const dead = 0.32;
-    input.left = nx < -dead;
-    input.right = nx > dead;
-    input.up = ny < -dead;
-    input.down = ny > dead;
-    updateNextMoveLabel();
-  }
-  stickCmd.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    stickPointerId = e.pointerId;
-    stickCmd.setPointerCapture(e.pointerId);
-    updateStickFromClient(e.clientX, e.clientY);
-  });
-  stickCmd.addEventListener("pointermove", e => {
-    if (stickPointerId !== e.pointerId) return;
-    updateStickFromClient(e.clientX, e.clientY);
-  });
-  function releaseStick(e) {
-    if (stickPointerId !== e.pointerId) return;
-    stickPointerId = null;
-    stickKnob.style.transform = "translate(-50%, -50%)";
+  function syncDirUI() {
+    document.querySelectorAll(".btn-dir-type").forEach(b => {
+      b.textContent = stickMode ? "操作: スティック" : "操作: 十字";
+    });
+    document.querySelectorAll(".dpad-view").forEach(el => el.classList.toggle("hidden", stickMode));
+    document.querySelectorAll(".stick-view").forEach(el => el.classList.toggle("hidden", !stickMode));
+    document.querySelectorAll(".stick-knob").forEach(k => { k.style.transform = "translate(-50%, -50%)"; });
     input.left = input.right = input.up = input.down = false;
     updateNextMoveLabel();
   }
-  stickCmd.addEventListener("pointerup", releaseStick);
-  stickCmd.addEventListener("pointercancel", releaseStick);
+  document.querySelectorAll(".btn-dir-type").forEach(btn => {
+    btn.addEventListener("click", () => { stickMode = !stickMode; syncDirUI(); });
+  });
 
-  // 十字ボタン（コマンド式・12ボタン式共通）
+  document.querySelectorAll(".stick-base").forEach(stickEl => {
+    const knob = stickEl.querySelector(".stick-knob");
+    let activeId = null;
+    function applyStick(clientX, clientY) {
+      const rect = stickEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.34;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      const nx = dx / maxR, ny = dy / maxR, dead = 0.32;
+      input.left = nx < -dead; input.right = nx > dead;
+      input.up = ny < -dead; input.down = ny > dead;
+      updateNextMoveLabel();
+    }
+    stickEl.addEventListener("pointerdown", e => {
+      e.preventDefault(); activeId = e.pointerId; stickEl.setPointerCapture(e.pointerId);
+      applyStick(e.clientX, e.clientY);
+    });
+    stickEl.addEventListener("pointermove", e => {
+      if (activeId === e.pointerId) applyStick(e.clientX, e.clientY);
+    });
+    function release(e) {
+      if (activeId !== e.pointerId) return;
+      activeId = null; knob.style.transform = "translate(-50%, -50%)";
+      input.left = input.right = input.up = input.down = false;
+      updateNextMoveLabel();
+    }
+    stickEl.addEventListener("pointerup", release);
+    stickEl.addEventListener("pointercancel", release);
+  });
+
   function setDir(dir, pressed) {
     if (dir.includes("l")) input.left = pressed;
     if (dir.includes("r")) input.right = pressed;
@@ -577,8 +580,7 @@
     const p = state.player;
     if (state.finisher.active || yoriichiMode) return;
     if (p.jumpsLeft > 0) {
-      p.vy = -13.8;
-      p.jumpsLeft--;
+      p.vy = -12.8; p.jumpsLeft--;
       spawnParticles(p.x, p.y, "#ffe0a0", 8, 4);
       updateNextMoveLabel();
     }
@@ -629,7 +631,7 @@
     const p = state.player;
 
     if (!force && state.lastMoveId === id && (p.move !== null || state.dummy.hitstun > 0)) {
-      addPopup(p.x, p.y - 105, "同一技不可", "#ff7777", 15);
+      addPopup(p.x, p.y - 95, "同一技不可", "#ff7777", 14);
       return false;
     }
 
@@ -649,28 +651,27 @@
       for (let i = 0; i < 4; i++) {
         state.afterimages.push({ x: p.x + (state.dummy.x - p.x) * (i / 4), y: p.y - (i % 2) * 8, facing: p.facing, life: 24, maxLife: 24, color: "rgba(255, 120, 40, 0.55)" });
       }
-      const targetX = state.dummy.x + p.facing * 85;
-      p.x = Math.max(LEFT_WALL + 25, Math.min(RIGHT_WALL - 25, targetX));
+      const targetX = state.dummy.x + p.facing * 72;
+      p.x = Math.max(LEFT_WALL + 22, Math.min(RIGHT_WALL - 22, targetX));
       p.facing = state.dummy.x >= p.x ? 1 : -1;
       p.invuln = 20; p.vx = 0; p.vy = -1.5;
-      // 幻日虹はヒット判定なしでもコンボ中なら点灯＆ヒットスタン維持を少し延長
       if (state.combo > 0 || yoriichiMode) {
         state.usedMoves.add(m.id);
-        state.dummy.hitstun = Math.max(state.dummy.hitstun, 32);
+        state.dummy.hitstun = Math.max(state.dummy.hitstun, 45);
         checkThirteenthForm();
       }
       spawnParticles(p.x, p.y - 45, "#ffae52", 16, 6);
-      addPopup(p.x, p.y - 95, "幻日虹・裏回り", "#ffd480", 15);
+      addPopup(p.x, p.y - 90, "幻日虹・裏回り", "#ffd480", 14);
     } else {
       p.vx = p.facing * m.vxSelf;
       if (m.vySelf < 0) p.vy = m.vySelf;
       else if (m.vySelf > 0 && p.y < GROUND_Y) p.vy = m.vySelf;
-      else if (m.vySelf > 0) { p.y -= 50; p.vy = m.vySelf; }
+      else if (m.vySelf > 0) { p.y -= 45; p.vy = m.vySelf; }
     }
 
     p.move = m; p.moveFrame = 0; p.hitCount = 0; p.hasHitCurrent = false;
     state.lastMoveId = m.id;
-    state.trails.push({ type: m.trailType, x: p.x, y: p.y - 48, facing: p.facing, color: m.color, life: 22, maxLife: 22 });
+    state.trails.push({ type: m.trailType, x: p.x, y: p.y - 48, facing: p.facing, color: m.color, life: 20, maxLife: 20 });
 
     const btn = document.getElementById(`btn-m-${m.id}`);
     if (btn) { btn.classList.add("pressed"); setTimeout(() => btn.classList.remove("pressed"), 140); }
@@ -684,7 +685,7 @@
       state.hitstop = 10; state.shake = 14;
       showBanner("拾参ノ型", "全十二型 連結完了・超高速終局演出", "#fff0a6", 110);
       for (let i = 0; i < 16; i++) {
-        state.finisher.cuts.push({ delay: i * 3, angle: Math.random() * Math.PI, len: 230 + Math.random() * 180, ox: (Math.random() - 0.5) * 80, oy: (Math.random() - 0.5) * 100, color: i % 2 === 0 ? "#ffea88" : "#ff4500" });
+        state.finisher.cuts.push({ delay: i * 3, angle: Math.random() * Math.PI, len: 210 + Math.random() * 150, ox: (Math.random() - 0.5) * 70, oy: (Math.random() - 0.5) * 90, color: i % 2 === 0 ? "#ffea88" : "#ff4500" });
       }
     }
   }
@@ -695,10 +696,9 @@
     yoriichiMode = true;
     const btn = document.getElementById("btn-yoriichi");
     btn.classList.add("active"); btn.textContent = "■ 停止";
-    // 幻日虹(11)を中盤に入れ、その後に攻撃技へ繋いで12型点灯→拾参ノ型へ
     yoriichiQueue = [1, 3, 5, 11, 2, 7, 9, 10, 12, 4, 8, 6];
-    yoriichiTimer = 10;
-    state.player.x = 340; state.dummy.x = 460;
+    yoriichiTimer = 6;
+    state.player.x = 260; state.dummy.x = 365;
     showBanner("縁壱モード起動", "十二の型・高速連続実演", "#ff9933", 65);
   }
 
@@ -722,8 +722,7 @@
     if (e.code === "ArrowDown" || e.code === "KeyS") input.down = true;
     if (e.code === "Space" && !e.repeat) { e.preventDefault(); doJump(); }
     if ((e.code === "KeyK" || e.code === "KeyB") && !e.repeat && !yoriichiMode) {
-      e.preventDefault();
-      triggerMove(resolveCommandMove());
+      e.preventDefault(); triggerMove(resolveCommandMove());
     }
     const move = MOVES.find(m => m.code.includes(e.code) || m.key === e.key);
     if (move && !e.repeat && !yoriichiMode) { e.preventDefault(); triggerMove(move.id); }
@@ -749,18 +748,18 @@
       f.timer--;
       const d = state.dummy, p = state.player;
       if (elapsed % 3 === 0 && elapsed < 54) {
-        p.x = d.x + (Math.random() - 0.5) * 150;
-        p.y = Math.min(GROUND_Y, d.y + (Math.random() - 0.5) * 70);
+        p.x = d.x + (Math.random() - 0.5) * 120;
+        p.y = Math.min(GROUND_Y, d.y + (Math.random() - 0.5) * 60);
         p.facing = d.x >= p.x ? 1 : -1;
         addAfterimage(p, "rgba(255, 220, 120, 0.7)");
         spawnParticles(d.x, d.y - 50, "#ffea88", 10, 10);
         state.combo++; state.totalDamage += 55; state.shake = 10; d.flash = 5;
       }
       if (f.timer === 30) {
-        d.vx = p.facing * 13; d.vy = -12; d.hitstun = 60;
+        d.vx = p.facing * 11; d.vy = -10; d.hitstun = 60;
         state.totalDamage += 500; state.shake = 20;
         spawnParticles(d.x, d.y - 50, "#ff4500", 40, 14);
-        addPopup(d.x, d.y - 110, "拾参ノ型 終!", "#fff6b3", 28);
+        addPopup(d.x, d.y - 105, "拾参ノ型 終!", "#fff6b3", 26);
       }
       if (f.timer <= 0) {
         f.active = false; state.usedMoves.clear(); state.lastMoveId = null;
@@ -773,17 +772,27 @@
 
     if (state.hitstop > 0) { state.hitstop--; return; }
 
-    if (yoriichiMode && yoriichiQueue.length > 0) {
-      yoriichiTimer--;
-      if (yoriichiTimer <= 0) {
-        const nextId = yoriichiQueue.shift();
-        const p = state.player, d = state.dummy;
-        if (Math.abs(d.x - p.x) > 145) {
-          addAfterimage(p, "rgba(255, 80, 20, 0.5)");
-          p.x = d.x - (d.x > p.x ? 85 : -85);
+    if (yoriichiMode) {
+      const p = state.player, d = state.dummy;
+      d.hitstun = Math.max(d.hitstun, 60);
+      if (yoriichiQueue.length > 0) {
+        yoriichiTimer--;
+        if (yoriichiTimer <= 0) {
+          const nextId = yoriichiQueue.shift();
+          if (Math.abs(d.x - p.x) > 120) {
+            addAfterimage(p, "rgba(255, 80, 20, 0.5)");
+            p.x = d.x - (d.x > p.x ? 70 : -70);
+          }
+          triggerMove(nextId, true);
+          yoriichiTimer = nextId === 6 ? 18 : nextId === 11 ? 8 : 11;
         }
-        triggerMove(nextId, true);
-        yoriichiTimer = nextId === 6 ? 20 : nextId === 11 ? 9 : 13;
+      } else if (!p.move && state.usedMoves.size < 12) {
+        // もし未点灯が残っていたら補完して拾参ノ型へ繋ぐ
+        const missing = MOVES.find(m => !state.usedMoves.has(m.id));
+        if (missing) {
+          p.x = d.x - 65;
+          triggerMove(missing.id, true);
+        }
       }
     }
 
@@ -791,7 +800,7 @@
     if (p.invuln > 0) p.invuln--;
 
     if (!p.move && !yoriichiMode) {
-      const moveSpeed = 6.8;
+      const moveSpeed = 6.2;
       if (input.left) { p.vx = -moveSpeed; p.facing = -1; }
       else if (input.right) { p.vx = moveSpeed; p.facing = 1; }
       else p.vx *= 0.72;
@@ -799,8 +808,7 @@
       p.vx *= 0.86;
     }
 
-    p.x += p.vx;
-    p.y += p.vy;
+    p.x += p.vx; p.y += p.vy;
     if (p.y < GROUND_Y) p.vy += GRAVITY;
     else { p.y = GROUND_Y; p.vy = 0; p.jumpsLeft = 2; }
     p.x = Math.max(LEFT_WALL + 20, Math.min(RIGHT_WALL - 20, p.x));
@@ -818,9 +826,9 @@
         const interval = Math.max(2, Math.floor((m.hitEnd - m.hitStart) / m.hits));
         const expectedHits = Math.min(m.hits, Math.floor((p.moveFrame - m.hitStart) / interval) + 1);
         if (p.hitCount < expectedHits) {
-          const hitCenterX = p.x + p.facing * (m.rangeX * 0.55);
+          const hitCenterX = p.x + p.facing * (m.rangeX * 0.52);
           const hitCenterY = p.y + m.offsetY;
-          if (Math.abs(d.x - hitCenterX) <= m.rangeX * 0.65 && Math.abs((d.y - 50) - hitCenterY) <= m.rangeY * 0.78) {
+          if (Math.abs(d.x - hitCenterX) <= m.rangeX * 0.72 && Math.abs((d.y - 50) - hitCenterY) <= m.rangeY * 0.82) {
             p.hitCount++; p.hasHitCurrent = true;
             d.hitstun = m.hitstun; d.flash = 5;
             d.vx = p.facing * m.kbx; d.vy = m.kby; d.air = d.y < GROUND_Y || m.kby < -2;
@@ -830,7 +838,7 @@
             if (m.wallBounce) d.pendingWallBounce = true;
             if (m.groundBounce) d.pendingGroundBounce = true;
             spawnParticles(d.x, d.y - 50, m.color, 12, 8);
-            addPopup(d.x + (Math.random() - 0.5) * 30, d.y - 85, `${m.dmg}`, "#ffe680", 18);
+            addPopup(d.x + (Math.random() - 0.5) * 24, d.y - 82, `${m.dmg}`, "#ffe680", 17);
             if (!state.usedMoves.has(m.id)) {
               state.usedMoves.add(m.id);
               updateHUD();
@@ -848,26 +856,26 @@
     else {
       d.y = GROUND_Y;
       if (d.pendingGroundBounce && d.vy > 4) {
-        d.vy = -12.5; d.vx *= 0.6; d.pendingGroundBounce = false; state.shake = 10;
+        d.vy = -11.5; d.vx *= 0.6; d.pendingGroundBounce = false; state.shake = 10;
         spawnParticles(d.x, GROUND_Y, "#ff7700", 20, 9);
-        addPopup(d.x, GROUND_Y - 30, "床バウンド!", "#ffaa44", 16);
+        addPopup(d.x, GROUND_Y - 28, "床バウンド!", "#ffaa44", 15);
       } else { d.vy = 0; d.air = false; d.vx *= 0.82; }
     }
 
-    if (d.x <= LEFT_WALL + 22) {
-      d.x = LEFT_WALL + 22;
-      if (d.pendingWallBounce || Math.abs(d.vx) > 10) {
-        d.vx = 9.0; d.vy = Math.min(d.vy, -8.5); d.pendingWallBounce = false; state.shake = 10;
+    if (d.x <= LEFT_WALL + 20) {
+      d.x = LEFT_WALL + 20;
+      if (d.pendingWallBounce || Math.abs(d.vx) > 9) {
+        d.vx = 7.5; d.vy = Math.min(d.vy, -8.0); d.pendingWallBounce = false; state.shake = 10;
         spawnParticles(LEFT_WALL + 10, d.y - 50, "#ff4800", 18, 9);
-        addPopup(LEFT_WALL + 60, d.y - 80, "壁バウンド!", "#ff8844", 16);
+        addPopup(LEFT_WALL + 52, d.y - 78, "壁バウンド!", "#ff8844", 15);
       } else d.vx = 0;
     }
-    if (d.x >= RIGHT_WALL - 22) {
-      d.x = RIGHT_WALL - 22;
-      if (d.pendingWallBounce || Math.abs(d.vx) > 10) {
-        d.vx = -9.0; d.vy = Math.min(d.vy, -8.5); d.pendingWallBounce = false; state.shake = 10;
+    if (d.x >= RIGHT_WALL - 20) {
+      d.x = RIGHT_WALL - 20;
+      if (d.pendingWallBounce || Math.abs(d.vx) > 9) {
+        d.vx = -7.5; d.vy = Math.min(d.vy, -8.0); d.pendingWallBounce = false; state.shake = 10;
         spawnParticles(RIGHT_WALL - 10, d.y - 50, "#ff4800", 18, 9);
-        addPopup(RIGHT_WALL - 70, d.y - 80, "壁バウンド!", "#ff8844", 16);
+        addPopup(RIGHT_WALL - 58, d.y - 78, "壁バウンド!", "#ff8844", 15);
       } else d.vx = 0;
     }
 
@@ -888,17 +896,17 @@
   function drawFighter(x, y, facing, isPlayer, flash = false, alpha = 1, tint = null) {
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(facing, 1);
     ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.beginPath(); ctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = tint || (flash ? "#ffffff" : (isPlayer ? "#260f0c" : "#3a3a44"));
-    ctx.fillRect(-16, -72, 32, 46);
+    ctx.fillRect(-15, -68, 30, 44);
     ctx.fillStyle = tint || (isPlayer ? "#d63b1f" : "#6c6c7d");
-    ctx.fillRect(-16, -72, 14, 46);
-    ctx.fillStyle = tint || "#170b0a"; ctx.fillRect(-14, -26, 10, 26); ctx.fillRect(4, -26, 10, 26);
+    ctx.fillRect(-15, -68, 13, 44);
+    ctx.fillStyle = tint || "#170b0a"; ctx.fillRect(-13, -24, 9, 24); ctx.fillRect(4, -24, 9, 24);
     ctx.fillStyle = tint || (flash ? "#fff" : (isPlayer ? "#ffd8b5" : "#a8a8b5"));
-    ctx.beginPath(); ctx.arc(0, -86, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -81, 13, 0, Math.PI * 2); ctx.fill();
     if (isPlayer) {
       ctx.strokeStyle = tint || "#ff5511"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(8, -50); ctx.lineTo(54, -74); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8, -48); ctx.lineTo(50, -70); ctx.stroke();
       ctx.strokeStyle = "#fff1b8"; ctx.lineWidth = 1.5; ctx.stroke();
     }
     ctx.restore();
@@ -908,25 +916,25 @@
     const a = t.life / t.maxLife;
     ctx.save(); ctx.translate(t.x, t.y); ctx.scale(t.facing, 1);
     ctx.globalAlpha = a; ctx.strokeStyle = t.color; ctx.lineCap = "round";
-    ctx.shadowColor = t.color; ctx.shadowBlur = 16;
+    ctx.shadowColor = t.color; ctx.shadowBlur = 14;
     switch (t.type) {
-      case "arc_slash": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.arc(20, 10, 82, -Math.PI * 0.85, Math.PI * 0.25); ctx.stroke(); break;
-      case "vertical_ring": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.ellipse(25, -20, 52, 95, 0.15, 0, Math.PI * 2); ctx.stroke(); break;
-      case "double_h": ctx.lineWidth = 12 * a; ctx.beginPath(); ctx.moveTo(-20, -16); ctx.lineTo(145, -10); ctx.moveTo(-10, 14); ctx.lineTo(150, 18); ctx.stroke(); break;
-      case "whirl_fire": ctx.lineWidth = 18 * a; ctx.beginPath(); ctx.arc(10, 0, 105, 0, Math.PI * 1.8); ctx.stroke(); break;
-      case "thrust": ctx.lineWidth = 18 * a; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(210, 0); ctx.stroke(); ctx.strokeStyle = "#fff5b8"; ctx.lineWidth = 6 * a; ctx.stroke(); break;
+      case "arc_slash": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(18, 8, 72, -Math.PI * 0.85, Math.PI * 0.25); ctx.stroke(); break;
+      case "vertical_ring": ctx.lineWidth = 13 * a; ctx.beginPath(); ctx.ellipse(22, -18, 46, 84, 0.15, 0, Math.PI * 2); ctx.stroke(); break;
+      case "double_h": ctx.lineWidth = 11 * a; ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(125, -8); ctx.moveTo(-10, 12); ctx.lineTo(130, 16); ctx.stroke(); break;
+      case "whirl_fire": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.arc(10, 0, 90, 0, Math.PI * 1.8); ctx.stroke(); break;
+      case "thrust": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(175, 0); ctx.stroke(); ctx.strokeStyle = "#fff5b8"; ctx.lineWidth = 5 * a; ctx.stroke(); break;
       case "dragon":
-        ctx.lineWidth = 16 * a; ctx.beginPath();
-        for (let i = 0; i <= 14; i++) { const px = -20 + i * 14, py = Math.sin(i * 0.85 + state.frame * 0.25) * 32; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        ctx.lineWidth = 14 * a; ctx.beginPath();
+        for (let i = 0; i <= 12; i++) { const px = -16 + i * 12, py = Math.sin(i * 0.85 + state.frame * 0.25) * 28; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
         ctx.stroke(); break;
-      case "invert_arc": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(20, -25, 85, Math.PI * 0.1, Math.PI * 1.15); ctx.stroke(); break;
-      case "wavy": ctx.lineWidth = 13 * a; ctx.beginPath(); ctx.moveTo(-10, -30); ctx.bezierCurveTo(45, 50, 85, -75, 145, 20); ctx.stroke(); break;
+      case "invert_arc": ctx.lineWidth = 13 * a; ctx.beginPath(); ctx.arc(18, -22, 74, Math.PI * 0.1, Math.PI * 1.15); ctx.stroke(); break;
+      case "wavy": ctx.lineWidth = 12 * a; ctx.beginPath(); ctx.moveTo(-10, -24); ctx.bezierCurveTo(38, 44, 74, -64, 124, 18); ctx.stroke(); break;
       case "spiral":
-        ctx.lineWidth = 11 * a; ctx.beginPath();
-        for (let i = 0; i < 24; i++) { const r = 12 + i * 2.5, ang = i * 0.55, px = Math.cos(ang) * r + 15, py = -i * 5.2 + 25; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        ctx.lineWidth = 10 * a; ctx.beginPath();
+        for (let i = 0; i < 20; i++) { const r = 10 + i * 2.2, ang = i * 0.55, px = Math.cos(ang) * r + 14, py = -i * 4.8 + 22; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
         ctx.stroke(); break;
-      case "wheel_down": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.arc(25, 10, 75, -Math.PI * 0.9, Math.PI * 0.5); ctx.stroke(); break;
-      case "twin_flame": ctx.lineWidth = 12 * a; ctx.beginPath(); ctx.arc(20, 0, 78, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke(); ctx.beginPath(); ctx.arc(38, -8, 62, -Math.PI * 0.6, Math.PI * 0.4); ctx.stroke(); break;
+      case "wheel_down": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(22, 8, 66, -Math.PI * 0.9, Math.PI * 0.5); ctx.stroke(); break;
+      case "twin_flame": ctx.lineWidth = 11 * a; ctx.beginPath(); ctx.arc(18, 0, 68, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke(); ctx.beginPath(); ctx.arc(34, -8, 54, -Math.PI * 0.6, Math.PI * 0.4); ctx.stroke(); break;
     }
     ctx.restore();
   }
@@ -940,7 +948,7 @@
     bg.addColorStop(1, "#0d0404");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalAlpha = state.finisher.active ? 0.35 : 0.1; ctx.fillStyle = "#ff4500";
-    ctx.beginPath(); ctx.arc(W / 2, 185, 145, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.beginPath(); ctx.arc(W / 2, 165, 125, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     ctx.fillStyle = "#2b130f"; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
     ctx.strokeStyle = "#8a3119"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
@@ -970,22 +978,22 @@
       ctx.fillStyle = pp.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeText(pp.text, pp.x, pp.y); ctx.fillText(pp.text, pp.x, pp.y); ctx.restore();
     });
 
-    ctx.textAlign = "left"; ctx.fillStyle = "#ffe2a8"; ctx.font = "bold 22px sans-serif";
-    ctx.fillText(`COMBO: ${state.combo}`, 18, 34);
-    ctx.font = "bold 17px sans-serif"; ctx.fillStyle = "#ffae66";
-    ctx.fillText(`DMG: ${state.totalDamage}  |  ${state.usedMoves.size}/12`, 18, 58);
+    ctx.textAlign = "left"; ctx.fillStyle = "#ffe2a8"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`COMBO: ${state.combo}`, 16, 30);
+    ctx.font = "bold 15px sans-serif"; ctx.fillStyle = "#ffae66";
+    ctx.fillText(`DMG: ${state.totalDamage}  |  ${state.usedMoves.size}/12`, 16, 52);
 
     if (state.player.move) {
-      ctx.textAlign = "right"; ctx.font = "bold 22px sans-serif"; ctx.fillStyle = "#ffcf70";
-      ctx.fillText(`${state.player.move.name}`, W - 18, 36);
+      ctx.textAlign = "right"; ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#ffcf70";
+      ctx.fillText(`${state.player.move.name}`, W - 16, 32);
     }
 
     if (state.banner.timer > 0) {
       const alpha = Math.min(1, state.banner.timer / 20);
-      ctx.save(); ctx.globalAlpha = alpha; ctx.textAlign = "center"; ctx.font = "bold 42px serif";
-      ctx.fillStyle = state.banner.color; ctx.shadowColor = "#ff4500"; ctx.shadowBlur = 24;
-      ctx.fillText(state.banner.text, W / 2, 138);
-      if (state.banner.sub) { ctx.font = "bold 17px sans-serif"; ctx.fillStyle = "#ffe8b3"; ctx.fillText(state.banner.sub, W / 2, 168); }
+      ctx.save(); ctx.globalAlpha = alpha; ctx.textAlign = "center"; ctx.font = "bold 36px serif";
+      ctx.fillStyle = state.banner.color; ctx.shadowColor = "#ff4500"; ctx.shadowBlur = 22;
+      ctx.fillText(state.banner.text, W / 2, 122);
+      if (state.banner.sub) { ctx.font = "bold 15px sans-serif"; ctx.fillStyle = "#ffe8b3"; ctx.fillText(state.banner.sub, W / 2, 148); }
       ctx.restore();
     }
     ctx.restore();
