@@ -320,3 +320,718 @@
   @media (max-width: 640px) {
     canvas { aspect-ratio: 680 / 430; }
     .pad-area { flex-wrap: wrap; justify-content: center; }
+    .cmd-info { order: 3; width: 100%; font-size: 10px; }
+    .move-mode-wrap { flex-direction: column; }
+    .move-grid { width: 100%; grid-template-columns: repeat(3, 1fr); }
+    .act-btn { width: 58px; height: 58px; font-size: 13px; }
+    .act-btn.b-btn { width: 70px; height: 70px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>☀ ヒノカミ神楽 検証</h1>
+    <div class="controls">
+      <button id="btn-mode" class="ctrl-btn mode">方式: コマンド</button>
+      <button id="btn-yoriichi-type" class="ctrl-btn mode">縁壱: 1巡</button>
+      <button id="btn-yoriichi" class="ctrl-btn">▶ 縁壱モード</button>
+      <button id="btn-reset" class="ctrl-btn reset">↺ リセット</button>
+    </div>
+  </header>
+
+  <div class="stage-wrap">
+    <canvas id="game" width="680" height="370"></canvas>
+  </div>
+
+  <div id="checklist" class="checklist"></div>
+
+  <div id="pad-area" class="pad-area">
+    <div class="dir-box">
+      <button class="dir-toggle btn-dir-type">操作: 十字</button>
+      <div class="dpad dpad-view">
+        <button class="pad-btn" data-dir="ul">↖</button>
+        <button class="pad-btn" data-dir="u">↑</button>
+        <button class="pad-btn" data-dir="ur">↗</button>
+        <button class="pad-btn" data-dir="l">←</button>
+        <div class="pad-btn pad-center">方向</div>
+        <button class="pad-btn" data-dir="r">→</button>
+        <button class="pad-btn" data-dir="dl">↙</button>
+        <button class="pad-btn" data-dir="d">↓</button>
+        <button class="pad-btn" data-dir="dr">↘</button>
+      </div>
+      <div class="stick-base stick-view hidden">
+        <div class="stick-knob"></div>
+      </div>
+    </div>
+
+    <div class="cmd-info" id="cmd-info">
+      <b>【現在予測】</b><span id="next-move-label">地上N+B：1.円舞</span><br>
+      地上：N円舞 / 横烈日 / 上碧羅 / 下陽華 / 斜上輝輝 / 斜下幻日<br>
+      空中：N炎舞 / 横日暈 / 上斜陽 / 下火車 / 斜上飛輪 / 斜下灼骨
+    </div>
+
+    <div class="action-btns">
+      <button id="btn-jump" class="act-btn jump">JUMP<span>上/Space</span></button>
+      <button id="btn-b" class="act-btn b-btn">B<span>K/B</span></button>
+    </div>
+  </div>
+
+  <div id="move-mode-wrap" class="move-mode-wrap">
+    <div class="dir-box">
+      <button class="dir-toggle btn-dir-type">操作: 十字</button>
+      <div class="mini-dpad dpad-view">
+        <button class="pad-btn" data-dir="ul">↖</button>
+        <button class="pad-btn" data-dir="u">↑</button>
+        <button class="pad-btn" data-dir="ur">↗</button>
+        <button class="pad-btn" data-dir="l">←</button>
+        <button id="btn-mini-jump" class="pad-btn pad-center">JMP</button>
+        <button class="pad-btn" data-dir="r">→</button>
+        <button class="pad-btn" data-dir="dl">↙</button>
+        <button class="pad-btn" data-dir="d">↓</button>
+        <button class="pad-btn" data-dir="dr">↘</button>
+      </div>
+      <div class="stick-base mini-stick stick-view hidden">
+        <div class="stick-knob"></div>
+      </div>
+    </div>
+    <div id="move-grid" class="move-grid"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const GROUND_Y = 322;
+  const LEFT_WALL = 28;
+  const RIGHT_WALL = W - 28;
+  const GRAVITY = 0.72;
+
+  const MOVES = [
+    { id: 1, key: "1", code: ["Digit1"], cmd: "地上N+B", name: "円舞", role: "突進・横斜め斬り", dur: 26, hitStart: 5, hitEnd: 15, cancelFrom: 6, whiffCancel: false, dmg: 95, hitstop: 4, hitstun: 44, vxSelf: 10, vySelf: 0, kbx: 4.2, kby: -3.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 105, rangeY: 85, offsetY: -50, color: "#ff6a00", trailType: "arc_slash" },
+    { id: 2, key: "2", code: ["Digit2"], cmd: "地上↑+B", name: "碧羅の天", role: "打ち上げ縦回転", dur: 30, hitStart: 5, hitEnd: 17, cancelFrom: 7, whiffCancel: false, dmg: 105, hitstop: 5, hitstun: 52, vxSelf: 4, vySelf: -7.5, kbx: 1.8, kby: -14.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 98, rangeY: 130, offsetY: -72, color: "#ff9d00", trailType: "vertical_ring" },
+    { id: 3, key: "3", code: ["Digit3"], cmd: "地上横+B", name: "烈日紅鏡", role: "二連水平斬り", dur: 28, hitStart: 5, hitEnd: 19, cancelFrom: 11, whiffCancel: false, dmg: 65, hitstop: 4, hitstun: 44, vxSelf: 6.5, vySelf: 0, kbx: 4.5, kby: -2.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 125, rangeY: 75, offsetY: -50, color: "#ff2a00", trailType: "double_h" },
+    { id: 4, key: "4", code: ["Digit4"], cmd: "空中斜下+B", name: "灼骨炎陽", role: "回転・壁バウンド", dur: 32, hitStart: 6, hitEnd: 19, cancelFrom: 8, whiffCancel: false, dmg: 120, hitstop: 6, hitstun: 56, vxSelf: 5, vySelf: -2, kbx: 12.5, kby: -6.5, wallBounce: true, groundBounce: false, hits: 1, rangeX: 125, rangeY: 120, offsetY: -55, color: "#ff4800", trailType: "whirl_fire" },
+    { id: 5, key: "5", code: ["Digit5"], cmd: "地上↓+B", name: "陽華突", role: "長リーチ前突き", dur: 26, hitStart: 5, hitEnd: 14, cancelFrom: 6, whiffCancel: false, dmg: 90, hitstop: 4, hitstun: 48, vxSelf: 8.5, vySelf: 0, kbx: 1.8, kby: -9.0, wallBounce: false, groundBounce: false, hits: 1, rangeX: 170, rangeY: 60, offsetY: -50, color: "#ffba00", trailType: "thrust" },
+    { id: 6, key: "6", code: ["Digit6"], cmd: "空中横+B", name: "日暈の龍", role: "炎龍多段突進", dur: 34, hitStart: 4, hitEnd: 26, cancelFrom: 12, whiffCancel: false, dmg: 48, hitstop: 3, hitstun: 44, vxSelf: 11.5, vySelf: -1.5, kbx: 3.4, kby: -5.5, wallBounce: false, groundBounce: false, hits: 4, rangeX: 115, rangeY: 95, offsetY: -55, color: "#ff3300", trailType: "dragon" },
+    { id: 7, key: "7", code: ["Digit7"], cmd: "空中↑+B", name: "斜陽転身", role: "空中逆さ斬り", dur: 30, hitStart: 7, hitEnd: 18, cancelFrom: 8, whiffCancel: true, dmg: 100, hitstop: 4, hitstun: 48, vxSelf: 6, vySelf: -11.5, kbx: 2.5, kby: -8.5, wallBounce: false, groundBounce: false, hits: 1, rangeX: 105, rangeY: 105, offsetY: -55, color: "#ff7700", trailType: "invert_arc" },
+    { id: 8, key: "8", code: ["Digit8"], cmd: "空中斜上+B", name: "飛輪陽炎", role: "変則軌道斬撃", dur: 28, hitStart: 6, hitEnd: 17, cancelFrom: 7, whiffCancel: false, dmg: 95, hitstop: 4, hitstun: 48, vxSelf: 7.5, vySelf: -2, kbx: 2.4, kby: -9.0, wallBounce: false, groundBounce: false, hits: 2, rangeX: 115, rangeY: 95, offsetY: -55, color: "#ff5511", trailType: "wavy" },
+    { id: 9, key: "9", code: ["Digit9"], cmd: "地上斜上+B", name: "輝輝恩光", role: "螺旋上昇斬り", dur: 32, hitStart: 5, hitEnd: 20, cancelFrom: 9, whiffCancel: false, dmg: 60, hitstop: 4, hitstun: 52, vxSelf: 4, vySelf: -12.5, kbx: 1.8, kby: -12.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 105, rangeY: 135, offsetY: -62, color: "#ffd000", trailType: "spiral" },
+    { id: 10, key: "0", code: ["Digit0"], cmd: "空中↓+B", name: "火車", role: "床バウンド振下", dur: 32, hitStart: 7, hitEnd: 20, cancelFrom: 9, whiffCancel: false, dmg: 125, hitstop: 6, hitstun: 56, vxSelf: 5.5, vySelf: 11.5, kbx: 2.0, kby: 15.5, wallBounce: false, groundBounce: true, hits: 1, rangeX: 110, rangeY: 120, offsetY: -45, color: "#ff2200", trailType: "wheel_down" },
+    { id: 11, key: "-", code: ["Minus"], cmd: "地上斜下+B", name: "幻日虹", role: "無敵＆裏回り", dur: 16, hitStart: -1, hitEnd: -1, cancelFrom: 3, whiffCancel: true, dmg: 0, hitstop: 0, hitstun: 0, vxSelf: 18, vySelf: -2, kbx: 0, kby: 0, wallBounce: false, groundBounce: false, hits: 0, rangeX: 0, rangeY: 0, offsetY: 0, color: "#ff9955", trailType: "mirage" },
+    { id: 12, key: "^", code: ["Equal", "Caret", "BracketLeft"], cmd: "空中N+B", name: "炎舞", role: "素早い二連撃", dur: 22, hitStart: 4, hitEnd: 15, cancelFrom: 7, whiffCancel: true, dmg: 60, hitstop: 3, hitstun: 44, vxSelf: 6.5, vySelf: 0, kbx: 2.5, kby: -6.5, wallBounce: false, groundBounce: false, hits: 2, rangeX: 105, rangeY: 95, offsetY: -50, color: "#ffaa00", trailType: "twin_flame" }
+  ];
+
+  const YORIICHI_SEQUENCE = [1, 3, 5, 11, 2, 7, 9, 10, 12, 4, 8, 6];
+  const input = { left: false, right: false, up: false, down: false };
+  let commandMode = true;
+  let stickMode = false;
+  let state = {};
+  let yoriichiMode = false;
+  let yoriichiLoopMode = false; // false: 1巡, true: ♾️
+  let yoriichiLap = 1;
+  let yoriichiQueue = [];
+  let yoriichiTimer = 0;
+
+  function initState() {
+    state = {
+      frame: 0, hitstop: 0, shake: 0, combo: 0, totalDamage: 0,
+      usedMoves: new Set(), lastMoveId: null,
+      banner: { text: "", sub: "", timer: 0, color: "#ffca64" },
+      finisher: { active: false, timer: 0, cuts: [] },
+      particles: [], trails: [], afterimages: [], popups: [],
+      player: {
+        x: 215, y: GROUND_Y, vx: 0, vy: 0, facing: 1,
+        jumpsLeft: 2, move: null, moveFrame: 0, hitCount: 0, hasHitCurrent: false, invuln: 0
+      },
+      dummy: {
+        x: 455, y: GROUND_Y, vx: 0, vy: 0, facing: -1,
+        hitstun: 0, flash: 0, air: false,
+        pendingWallBounce: false, pendingGroundBounce: false
+      }
+    };
+    updateHUD();
+  }
+
+  function resolveCommandMove() {
+    const air = state.player.y < GROUND_Y - 2;
+    const h = input.left || input.right;
+    const u = input.up;
+    const d = input.down;
+    if (!air) {
+      if (u && h) return 9;
+      if (d && h) return 11;
+      if (u) return 2;
+      if (d) return 5;
+      if (h) return 3;
+      return 1;
+    } else {
+      if (u && h) return 8;
+      if (d && h) return 4;
+      if (u) return 7;
+      if (d) return 10;
+      if (h) return 6;
+      return 12;
+    }
+  }
+
+  function updateNextMoveLabel() {
+    const m = MOVES.find(v => v.id === resolveCommandMove());
+    const el = document.getElementById("next-move-label");
+    if (el && m) el.textContent = `${m.cmd}：${m.id}.${m.name}`;
+  }
+
+  const checklistEl = document.getElementById("checklist");
+  const moveGridEl = document.getElementById("move-grid");
+  MOVES.forEach(m => {
+    const item = document.createElement("div");
+    item.className = "check-item";
+    item.id = `chk-${m.id}`;
+    item.textContent = `${m.id}.${m.name.slice(0, 3)}`;
+    checklistEl.appendChild(item);
+
+    const btn = document.createElement("button");
+    btn.className = "move-btn";
+    btn.id = `btn-m-${m.id}`;
+    btn.innerHTML = `<span><span class="move-key">${m.key}</span><span class="move-name">${m.id}.${m.name}</span></span><span class="move-role">${m.cmd}</span>`;
+    btn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      if (!yoriichiMode) triggerMove(m.id);
+    });
+    moveGridEl.appendChild(btn);
+  });
+
+  const btnMode = document.getElementById("btn-mode");
+  const padArea = document.getElementById("pad-area");
+  const moveModeWrap = document.getElementById("move-mode-wrap");
+  btnMode.addEventListener("click", () => {
+    commandMode = !commandMode;
+    btnMode.textContent = commandMode ? "方式: コマンド" : "方式: 12ボタン";
+    padArea.classList.toggle("hidden", !commandMode);
+    moveModeWrap.classList.toggle("show", !commandMode);
+  });
+
+  const btnYoriichiType = document.getElementById("btn-yoriichi-type");
+  btnYoriichiType.addEventListener("click", () => {
+    yoriichiLoopMode = !yoriichiLoopMode;
+    btnYoriichiType.textContent = yoriichiLoopMode ? "縁壱: ♾️" : "縁壱: 1巡";
+    btnYoriichiType.classList.toggle("inf", yoriichiLoopMode);
+    btnYoriichiType.classList.toggle("mode", !yoriichiLoopMode);
+  });
+
+  function syncDirUI() {
+    document.querySelectorAll(".btn-dir-type").forEach(b => {
+      b.textContent = stickMode ? "操作: スティック" : "操作: 十字";
+    });
+    document.querySelectorAll(".dpad-view").forEach(el => el.classList.toggle("hidden", stickMode));
+    document.querySelectorAll(".stick-view").forEach(el => el.classList.toggle("hidden", !stickMode));
+    document.querySelectorAll(".stick-knob").forEach(k => { k.style.transform = "translate(-50%, -50%)"; });
+    input.left = input.right = input.up = input.down = false;
+    updateNextMoveLabel();
+  }
+  document.querySelectorAll(".btn-dir-type").forEach(btn => {
+    btn.addEventListener("click", () => { stickMode = !stickMode; syncDirUI(); });
+  });
+
+  document.querySelectorAll(".stick-base").forEach(stickEl => {
+    const knob = stickEl.querySelector(".stick-knob");
+    let activeId = null;
+    function applyStick(clientX, clientY) {
+      const rect = stickEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.34;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      const nx = dx / maxR, ny = dy / maxR, dead = 0.32;
+      input.left = nx < -dead; input.right = nx > dead;
+      input.up = ny < -dead; input.down = ny > dead;
+      updateNextMoveLabel();
+    }
+    stickEl.addEventListener("pointerdown", e => {
+      e.preventDefault(); activeId = e.pointerId; stickEl.setPointerCapture(e.pointerId);
+      applyStick(e.clientX, e.clientY);
+    });
+    stickEl.addEventListener("pointermove", e => {
+      if (activeId === e.pointerId) applyStick(e.clientX, e.clientY);
+    });
+    function release(e) {
+      if (activeId !== e.pointerId) return;
+      activeId = null; knob.style.transform = "translate(-50%, -50%)";
+      input.left = input.right = input.up = input.down = false;
+      updateNextMoveLabel();
+    }
+    stickEl.addEventListener("pointerup", release);
+    stickEl.addEventListener("pointercancel", release);
+  });
+
+  function setDir(dir, pressed) {
+    if (dir.includes("l")) input.left = pressed;
+    if (dir.includes("r")) input.right = pressed;
+    if (dir.includes("u")) input.up = pressed;
+    if (dir.includes("d")) input.down = pressed;
+    updateNextMoveLabel();
+  }
+  document.querySelectorAll(".pad-btn[data-dir]").forEach(btn => {
+    const dir = btn.dataset.dir;
+    const on = e => { e.preventDefault(); btn.classList.add("active"); setDir(dir, true); };
+    const off = e => { e.preventDefault(); btn.classList.remove("active"); setDir(dir, false); };
+    btn.addEventListener("pointerdown", on);
+    btn.addEventListener("pointerup", off);
+    btn.addEventListener("pointerleave", off);
+    btn.addEventListener("pointercancel", off);
+  });
+
+  function doJump() {
+    const p = state.player;
+    if (state.finisher.active || yoriichiMode) return;
+    if (p.jumpsLeft > 0) {
+      p.vy = -12.8; p.jumpsLeft--;
+      spawnParticles(p.x, p.y, "#ffe0a0", 8, 4);
+      updateNextMoveLabel();
+    }
+  }
+
+  document.getElementById("btn-jump").addEventListener("pointerdown", e => { e.preventDefault(); doJump(); });
+  document.getElementById("btn-mini-jump").addEventListener("pointerdown", e => { e.preventDefault(); doJump(); });
+  document.getElementById("btn-b").addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (!yoriichiMode) triggerMove(resolveCommandMove());
+  });
+
+  function updateHUD() {
+    MOVES.forEach(m => {
+      const chk = document.getElementById(`chk-${m.id}`);
+      const btn = document.getElementById(`btn-m-${m.id}`);
+      const lit = state.usedMoves.has(m.id);
+      chk.classList.toggle("lit", lit);
+      chk.classList.toggle("last", state.lastMoveId === m.id && lit);
+      btn.classList.toggle("used", lit);
+    });
+  }
+
+  function showBanner(text, sub = "", color = "#ffca64", timer = 70) {
+    state.banner = { text, sub, color, timer };
+  }
+
+  function spawnParticles(x, y, color, count = 14, speed = 7) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = (Math.random() * 0.8 + 0.3) * speed;
+      state.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5, life: 16 + Math.random() * 18, maxLife: 34, size: 2.5 + Math.random() * 4.5, color });
+    }
+  }
+
+  function addPopup(x, y, text, color = "#fff3b0", size = 18) {
+    state.popups.push({ x, y, text, color, size, life: 45, vy: -1.4 });
+  }
+
+  function addAfterimage(p, color = "rgba(255, 80, 20, 0.5)") {
+    state.afterimages.push({ x: p.x, y: p.y, facing: p.facing, life: 16, maxLife: 16, color });
+  }
+
+  function triggerMove(id, force = false) {
+    if (state.finisher.active) return false;
+    const m = MOVES.find(v => v.id === id);
+    if (!m) return false;
+    const p = state.player;
+
+    if (!force && state.lastMoveId === id && (p.move !== null || state.dummy.hitstun > 0)) {
+      addPopup(p.x, p.y - 95, "同一技不可", "#ff7777", 14);
+      return false;
+    }
+
+    if (!force && p.move !== null) {
+      const cur = p.move;
+      const canHitCancel = p.hasHitCurrent && p.moveFrame >= cur.cancelFrom;
+      const canWhiffCancel = cur.whiffCancel && p.moveFrame >= cur.cancelFrom;
+      if (!canHitCancel && !canWhiffCancel) return false;
+      addAfterimage(p, "rgba(255, 160, 40, 0.6)");
+    }
+
+    if (input.left) p.facing = -1;
+    else if (input.right) p.facing = 1;
+    else p.facing = state.dummy.x >= p.x ? 1 : -1;
+
+    if (m.id === 11) {
+      for (let i = 0; i < 4; i++) {
+        state.afterimages.push({ x: p.x + (state.dummy.x - p.x) * (i / 4), y: p.y - (i % 2) * 8, facing: p.facing, life: 24, maxLife: 24, color: "rgba(255, 120, 40, 0.55)" });
+      }
+      const targetX = state.dummy.x + p.facing * 72;
+      p.x = Math.max(LEFT_WALL + 22, Math.min(RIGHT_WALL - 22, targetX));
+      p.facing = state.dummy.x >= p.x ? 1 : -1;
+      p.invuln = 20; p.vx = 0; p.vy = -1.5;
+      if (state.combo > 0 || yoriichiMode) {
+        state.usedMoves.add(m.id);
+        state.dummy.hitstun = Math.max(state.dummy.hitstun, 45);
+        checkThirteenthForm();
+      }
+      spawnParticles(p.x, p.y - 45, "#ffae52", 16, 6);
+      addPopup(p.x, p.y - 90, "幻日虹・裏回り", "#ffd480", 14);
+    } else {
+      p.vx = p.facing * m.vxSelf;
+      if (m.vySelf < 0) p.vy = m.vySelf;
+      else if (m.vySelf > 0 && p.y < GROUND_Y) p.vy = m.vySelf;
+      else if (m.vySelf > 0) { p.y -= 45; p.vy = m.vySelf; }
+    }
+
+    p.move = m; p.moveFrame = 0; p.hitCount = 0; p.hasHitCurrent = false;
+    state.lastMoveId = m.id;
+    state.trails.push({ type: m.trailType, x: p.x, y: p.y - 48, facing: p.facing, color: m.color, life: 20, maxLife: 20 });
+
+    const btn = document.getElementById(`btn-m-${m.id}`);
+    if (btn) { btn.classList.add("pressed"); setTimeout(() => btn.classList.remove("pressed"), 140); }
+    updateHUD();
+    return true;
+  }
+
+  function checkThirteenthForm() {
+    if (state.usedMoves.size >= 12 && !state.finisher.active) {
+      state.finisher.active = true; state.finisher.timer = 110; state.finisher.cuts = [];
+      state.hitstop = 10; state.shake = 14;
+      const sub = yoriichiMode && yoriichiLoopMode ? `第${yoriichiLap}巡 完了・無限連結継続` : "全十二型 連結完了・超高速終局演出";
+      showBanner("拾参ノ型", sub, "#fff0a6", 110);
+      for (let i = 0; i < 16; i++) {
+        state.finisher.cuts.push({ delay: i * 3, angle: Math.random() * Math.PI, len: 210 + Math.random() * 150, ox: (Math.random() - 0.5) * 70, oy: (Math.random() - 0.5) * 90, color: i % 2 === 0 ? "#ffea88" : "#ff4500" });
+      }
+    }
+  }
+
+  function startYoriichiMode() {
+    if (yoriichiMode) { stopYoriichiMode(); return; }
+    initState();
+    yoriichiMode = true;
+    yoriichiLap = 1;
+    const btn = document.getElementById("btn-yoriichi");
+    btn.classList.add("active"); btn.textContent = "■ 停止";
+    yoriichiQueue = [...YORIICHI_SEQUENCE];
+    yoriichiTimer = 6;
+    state.player.x = 260; state.dummy.x = 365;
+    const label = yoriichiLoopMode ? "縁壱♾️モード起動" : "縁壱モード起動";
+    showBanner(label, "十二の型・高速連続実演", "#ff9933", 65);
+  }
+
+  function stopYoriichiMode() {
+    yoriichiMode = false; yoriichiQueue = [];
+    const btn = document.getElementById("btn-yoriichi");
+    btn.classList.remove("active"); btn.textContent = "▶ 縁壱モード";
+  }
+
+  document.getElementById("btn-yoriichi").addEventListener("click", startYoriichiMode);
+  document.getElementById("btn-reset").addEventListener("click", () => { stopYoriichiMode(); initState(); });
+
+  window.addEventListener("keydown", e => {
+    if (e.code === "KeyR") { initState(); return; }
+    if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+    if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+    if (e.code === "ArrowUp" || e.code === "KeyW") {
+      input.up = true;
+      if (!e.repeat && !yoriichiMode && commandMode) doJump();
+    }
+    if (e.code === "ArrowDown" || e.code === "KeyS") input.down = true;
+    if (e.code === "Space" && !e.repeat) { e.preventDefault(); doJump(); }
+    if ((e.code === "KeyK" || e.code === "KeyB") && !e.repeat && !yoriichiMode) {
+      e.preventDefault(); triggerMove(resolveCommandMove());
+    }
+    const move = MOVES.find(m => m.code.includes(e.code) || m.key === e.key);
+    if (move && !e.repeat && !yoriichiMode) { e.preventDefault(); triggerMove(move.id); }
+    updateNextMoveLabel();
+  });
+
+  window.addEventListener("keyup", e => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+    if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+    if (e.code === "ArrowUp" || e.code === "KeyW") input.up = false;
+    if (e.code === "ArrowDown" || e.code === "KeyS") input.down = false;
+    updateNextMoveLabel();
+  });
+
+  function update() {
+    state.frame++;
+    if (state.banner.timer > 0) state.banner.timer--;
+    if (state.shake > 0) state.shake *= 0.85;
+
+    if (state.finisher.active) {
+      const f = state.finisher;
+      const elapsed = 110 - f.timer;
+      f.timer--;
+      const d = state.dummy, p = state.player;
+      if (elapsed % 3 === 0 && elapsed < 54) {
+        p.x = d.x + (Math.random() - 0.5) * 120;
+        p.y = Math.min(GROUND_Y, d.y + (Math.random() - 0.5) * 60);
+        p.facing = d.x >= p.x ? 1 : -1;
+        addAfterimage(p, "rgba(255, 220, 120, 0.7)");
+        spawnParticles(d.x, d.y - 50, "#ffea88", 10, 10);
+        state.combo++; state.totalDamage += 55; state.shake = 10; d.flash = 5;
+      }
+      if (f.timer === 30) {
+        d.vx = p.facing * 11; d.vy = -10; d.hitstun = 60;
+        state.totalDamage += 500; state.shake = 20;
+        spawnParticles(d.x, d.y - 50, "#ff4500", 40, 14);
+        addPopup(d.x, d.y - 105, "拾参ノ型 終!", "#fff6b3", 26);
+      }
+      if (f.timer <= 0) {
+        f.active = false;
+        state.usedMoves.clear();
+        state.lastMoveId = null;
+        if (yoriichiMode && yoriichiLoopMode) {
+          yoriichiLap++;
+          yoriichiQueue = [...YORIICHI_SEQUENCE];
+          yoriichiTimer = 8;
+          d.x = Math.max(160, Math.min(W - 160, d.x));
+          d.y = Math.min(GROUND_Y, d.y);
+          d.vx = 0; d.vy = 0; d.hitstun = 60;
+          p.x = d.x - 85; p.y = GROUND_Y; p.vx = 0; p.vy = 0;
+          showBanner(`第${yoriichiLap}巡`, "縁壱♾️モード 継続中", "#ffcf66", 55);
+        } else if (yoriichiMode) {
+          stopYoriichiMode();
+        }
+        updateHUD();
+      }
+      updateParticles();
+      return;
+    }
+
+    if (state.hitstop > 0) { state.hitstop--; return; }
+
+    if (yoriichiMode) {
+      const p = state.player, d = state.dummy;
+      d.hitstun = Math.max(d.hitstun, 60);
+      if (yoriichiQueue.length > 0) {
+        yoriichiTimer--;
+        if (yoriichiTimer <= 0) {
+          const nextId = yoriichiQueue.shift();
+          if (Math.abs(d.x - p.x) > 120) {
+            addAfterimage(p, "rgba(255, 80, 20, 0.5)");
+            p.x = d.x - (d.x > p.x ? 70 : -70);
+          }
+          triggerMove(nextId, true);
+          yoriichiTimer = nextId === 6 ? 18 : nextId === 11 ? 8 : 11;
+        }
+      } else if (!p.move && state.usedMoves.size < 12) {
+        const missing = MOVES.find(m => !state.usedMoves.has(m.id));
+        if (missing) {
+          p.x = d.x - 65;
+          triggerMove(missing.id, true);
+        }
+      }
+    }
+
+    const p = state.player, d = state.dummy;
+    if (p.invuln > 0) p.invuln--;
+
+    if (!p.move && !yoriichiMode) {
+      const moveSpeed = 6.2;
+      if (input.left) { p.vx = -moveSpeed; p.facing = -1; }
+      else if (input.right) { p.vx = moveSpeed; p.facing = 1; }
+      else p.vx *= 0.72;
+    } else {
+      p.vx *= 0.86;
+    }
+
+    p.x += p.vx; p.y += p.vy;
+    if (p.y < GROUND_Y) p.vy += GRAVITY;
+    else { p.y = GROUND_Y; p.vy = 0; p.jumpsLeft = 2; }
+    p.x = Math.max(LEFT_WALL + 20, Math.min(RIGHT_WALL - 20, p.x));
+    updateNextMoveLabel();
+
+    if (p.move) {
+      const m = p.move;
+      p.moveFrame++;
+      if (p.moveFrame % 4 === 0 && (Math.abs(p.vx) > 4 || Math.abs(p.vy) > 4)) addAfterimage(p, "rgba(255, 100, 30, 0.35)");
+      if (state.trails.length > 0) {
+        const t = state.trails[state.trails.length - 1];
+        if (t.maxLife - t.life < 10) { t.x = p.x; t.y = p.y - 48; }
+      }
+      if (m.hits > 0 && p.moveFrame >= m.hitStart && p.moveFrame <= m.hitEnd) {
+        const interval = Math.max(2, Math.floor((m.hitEnd - m.hitStart) / m.hits));
+        const expectedHits = Math.min(m.hits, Math.floor((p.moveFrame - m.hitStart) / interval) + 1);
+        if (p.hitCount < expectedHits) {
+          const hitCenterX = p.x + p.facing * (m.rangeX * 0.52);
+          const hitCenterY = p.y + m.offsetY;
+          if (Math.abs(d.x - hitCenterX) <= m.rangeX * 0.72 && Math.abs((d.y - 50) - hitCenterY) <= m.rangeY * 0.82) {
+            p.hitCount++; p.hasHitCurrent = true;
+            d.hitstun = m.hitstun; d.flash = 5;
+            d.vx = p.facing * m.kbx; d.vy = m.kby; d.air = d.y < GROUND_Y || m.kby < -2;
+            state.combo++; state.totalDamage += m.dmg;
+            state.hitstop = yoriichiMode ? 1 : m.hitstop;
+            state.shake = Math.min(12, 3 + m.dmg / 25);
+            if (m.wallBounce) d.pendingWallBounce = true;
+            if (m.groundBounce) d.pendingGroundBounce = true;
+            spawnParticles(d.x, d.y - 50, m.color, 12, 8);
+            addPopup(d.x + (Math.random() - 0.5) * 24, d.y - 82, `${m.dmg}`, "#ffe680", 17);
+            if (!state.usedMoves.has(m.id)) {
+              state.usedMoves.add(m.id);
+              updateHUD();
+              checkThirteenthForm();
+            }
+          }
+        }
+      }
+      if (p.moveFrame >= m.dur) { p.move = null; p.moveFrame = 0; updateHUD(); }
+    }
+
+    d.x += d.vx; d.y += d.vy;
+    if (d.flash > 0) d.flash--;
+    if (d.y < GROUND_Y) { d.vy += GRAVITY * 0.85; d.air = true; }
+    else {
+      d.y = GROUND_Y;
+      if (d.pendingGroundBounce && d.vy > 4) {
+        d.vy = -11.5; d.vx *= 0.6; d.pendingGroundBounce = false; state.shake = 10;
+        spawnParticles(d.x, GROUND_Y, "#ff7700", 20, 9);
+        addPopup(d.x, GROUND_Y - 28, "床バウンド!", "#ffaa44", 15);
+      } else { d.vy = 0; d.air = false; d.vx *= 0.82; }
+    }
+
+    if (d.x <= LEFT_WALL + 20) {
+      d.x = LEFT_WALL + 20;
+      if (d.pendingWallBounce || Math.abs(d.vx) > 9) {
+        d.vx = 7.5; d.vy = Math.min(d.vy, -8.0); d.pendingWallBounce = false; state.shake = 10;
+        spawnParticles(LEFT_WALL + 10, d.y - 50, "#ff4800", 18, 9);
+        addPopup(LEFT_WALL + 52, d.y - 78, "壁バウンド!", "#ff8844", 15);
+      } else d.vx = 0;
+    }
+    if (d.x >= RIGHT_WALL - 20) {
+      d.x = RIGHT_WALL - 20;
+      if (d.pendingWallBounce || Math.abs(d.vx) > 9) {
+        d.vx = -7.5; d.vy = Math.min(d.vy, -8.0); d.pendingWallBounce = false; state.shake = 10;
+        spawnParticles(RIGHT_WALL - 10, d.y - 50, "#ff4800", 18, 9);
+        addPopup(RIGHT_WALL - 58, d.y - 78, "壁バウンド!", "#ff8844", 15);
+      } else d.vx = 0;
+    }
+
+    if (d.hitstun > 0) d.hitstun--;
+    else if (!d.air && state.combo > 0 && !yoriichiMode) {
+      state.combo = 0; state.totalDamage = 0; state.usedMoves.clear(); state.lastMoveId = null; updateHUD();
+    }
+    updateParticles();
+  }
+
+  function updateParticles() {
+    state.particles = state.particles.filter(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.12; pt.life--; return pt.life > 0; });
+    state.trails = state.trails.filter(t => { t.life--; return t.life > 0; });
+    state.afterimages = state.afterimages.filter(a => { a.life--; return a.life > 0; });
+    state.popups = state.popups.filter(pp => { pp.y += pp.vy; pp.life--; return pp.life > 0; });
+  }
+
+  function drawFighter(x, y, facing, isPlayer, flash = false, alpha = 1, tint = null) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(facing, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.ellipse(0, 0, 24, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = tint || (flash ? "#ffffff" : (isPlayer ? "#260f0c" : "#3a3a44"));
+    ctx.fillRect(-15, -68, 30, 44);
+    ctx.fillStyle = tint || (isPlayer ? "#d63b1f" : "#6c6c7d");
+    ctx.fillRect(-15, -68, 13, 44);
+    ctx.fillStyle = tint || "#170b0a"; ctx.fillRect(-13, -24, 9, 24); ctx.fillRect(4, -24, 9, 24);
+    ctx.fillStyle = tint || (flash ? "#fff" : (isPlayer ? "#ffd8b5" : "#a8a8b5"));
+    ctx.beginPath(); ctx.arc(0, -81, 13, 0, Math.PI * 2); ctx.fill();
+    if (isPlayer) {
+      ctx.strokeStyle = tint || "#ff5511"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(8, -48); ctx.lineTo(50, -70); ctx.stroke();
+      ctx.strokeStyle = "#fff1b8"; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTrail(t) {
+    const a = t.life / t.maxLife;
+    ctx.save(); ctx.translate(t.x, t.y); ctx.scale(t.facing, 1);
+    ctx.globalAlpha = a; ctx.strokeStyle = t.color; ctx.lineCap = "round";
+    ctx.shadowColor = t.color; ctx.shadowBlur = 14;
+    switch (t.type) {
+      case "arc_slash": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(18, 8, 72, -Math.PI * 0.85, Math.PI * 0.25); ctx.stroke(); break;
+      case "vertical_ring": ctx.lineWidth = 13 * a; ctx.beginPath(); ctx.ellipse(22, -18, 46, 84, 0.15, 0, Math.PI * 2); ctx.stroke(); break;
+      case "double_h": ctx.lineWidth = 11 * a; ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(125, -8); ctx.moveTo(-10, 12); ctx.lineTo(130, 16); ctx.stroke(); break;
+      case "whirl_fire": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.arc(10, 0, 90, 0, Math.PI * 1.8); ctx.stroke(); break;
+      case "thrust": ctx.lineWidth = 16 * a; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(175, 0); ctx.stroke(); ctx.strokeStyle = "#fff5b8"; ctx.lineWidth = 5 * a; ctx.stroke(); break;
+      case "dragon":
+        ctx.lineWidth = 14 * a; ctx.beginPath();
+        for (let i = 0; i <= 12; i++) { const px = -16 + i * 12, py = Math.sin(i * 0.85 + state.frame * 0.25) * 28; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        ctx.stroke(); break;
+      case "invert_arc": ctx.lineWidth = 13 * a; ctx.beginPath(); ctx.arc(18, -22, 74, Math.PI * 0.1, Math.PI * 1.15); ctx.stroke(); break;
+      case "wavy": ctx.lineWidth = 12 * a; ctx.beginPath(); ctx.moveTo(-10, -24); ctx.bezierCurveTo(38, 44, 74, -64, 124, 18); ctx.stroke(); break;
+      case "spiral":
+        ctx.lineWidth = 10 * a; ctx.beginPath();
+        for (let i = 0; i < 20; i++) { const r = 10 + i * 2.2, ang = i * 0.55, px = Math.cos(ang) * r + 14, py = -i * 4.8 + 22; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+        ctx.stroke(); break;
+      case "wheel_down": ctx.lineWidth = 14 * a; ctx.beginPath(); ctx.arc(22, 8, 66, -Math.PI * 0.9, Math.PI * 0.5); ctx.stroke(); break;
+      case "twin_flame": ctx.lineWidth = 11 * a; ctx.beginPath(); ctx.arc(18, 0, 68, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke(); ctx.beginPath(); ctx.arc(34, -8, 54, -Math.PI * 0.6, Math.PI * 0.4); ctx.stroke(); break;
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (state.shake > 0.5) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, state.finisher.active ? "#2a0900" : "#120608");
+    bg.addColorStop(0.7, state.finisher.active ? "#5c1400" : "#260d0b");
+    bg.addColorStop(1, "#0d0404");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalAlpha = state.finisher.active ? 0.35 : 0.1; ctx.fillStyle = "#ff4500";
+    ctx.beginPath(); ctx.arc(W / 2, 165, 125, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "#2b130f"; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.strokeStyle = "#8a3119"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 110, 40, 0.25)";
+    ctx.beginPath(); ctx.moveTo(LEFT_WALL, 0); ctx.lineTo(LEFT_WALL, GROUND_Y); ctx.moveTo(RIGHT_WALL, 0); ctx.lineTo(RIGHT_WALL, GROUND_Y); ctx.stroke();
+
+    state.afterimages.forEach(a => drawFighter(a.x, a.y, a.facing, true, false, (a.life / a.maxLife) * 0.55, a.color));
+    state.trails.forEach(drawTrail);
+    drawFighter(state.dummy.x, state.dummy.y, state.dummy.facing, false, state.dummy.flash > 0);
+    drawFighter(state.player.x, state.player.y, state.player.facing, true, false);
+
+    if (state.finisher.active) {
+      const elapsed = 110 - state.finisher.timer;
+      state.finisher.cuts.forEach(c => {
+        if (elapsed >= c.delay && elapsed <= c.delay + 28) {
+          const al = 1 - (elapsed - c.delay) / 28;
+          ctx.save(); ctx.globalAlpha = al; ctx.translate(state.dummy.x + c.ox, state.dummy.y - 50 + c.oy); ctx.rotate(c.angle);
+          ctx.strokeStyle = c.color; ctx.lineWidth = 6 * al; ctx.shadowColor = c.color; ctx.shadowBlur = 18;
+          ctx.beginPath(); ctx.moveTo(-c.len / 2, 0); ctx.lineTo(c.len / 2, 0); ctx.stroke(); ctx.restore();
+        }
+      });
+    }
+
+    state.particles.forEach(pt => { ctx.save(); ctx.globalAlpha = pt.life / pt.maxLife; ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
+    state.popups.forEach(pp => {
+      ctx.save(); ctx.globalAlpha = Math.min(1, pp.life / 20); ctx.font = `bold ${pp.size}px sans-serif`; ctx.textAlign = "center";
+      ctx.fillStyle = pp.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeText(pp.text, pp.x, pp.y); ctx.fillText(pp.text, pp.x, pp.y); ctx.restore();
+    });
+
+    ctx.textAlign = "left"; ctx.fillStyle = "#ffe2a8"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(`COMBO: ${state.combo}`, 16, 30);
+    ctx.font = "bold 15px sans-serif"; ctx.fillStyle = "#ffae66";
+    const lapText = yoriichiMode && yoriichiLoopMode ? `  |  LAP: ${yoriichiLap}` : "";
+    ctx.fillText(`DMG: ${state.totalDamage}  |  ${state.usedMoves.size}/12${lapText}`, 16, 52);
+
+    if (state.player.move) {
+      ctx.textAlign = "right"; ctx.font = "bold 20px sans-serif"; ctx.fillStyle = "#ffcf70";
+      ctx.fillText(`${state.player.move.name}`, W - 16, 32);
+    }
+
+    if (state.banner.timer > 0) {
+      const alpha = Math.min(1, state.banner.timer / 20);
+      ctx.save(); ctx.globalAlpha = alpha; ctx.textAlign = "center"; ctx.font = "bold 36px serif";
+      ctx.fillStyle = state.banner.color; ctx.shadowColor = "#ff4500"; ctx.shadowBlur = 22;
+      ctx.fillText(state.banner.text, W / 2, 122);
+      if (state.banner.sub) { ctx.font = "bold 15px sans-serif"; ctx.fillStyle = "#ffe8b3"; ctx.fillText(state.banner.sub, W / 2, 148); }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  initState();
+  loop();
+})();
+</script>
+</body>
+</html>
