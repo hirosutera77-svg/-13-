@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・無理ゲー調整版】</title>
+<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・12型連動修正版】</title>
 <style>
   * {
     box-sizing: border-box;
@@ -774,13 +774,11 @@
     state.afterimages.push({ x, y, facing, charType, life: 16, maxLife: 16, color });
   }
 
-  // ===== 無惨アクション（VS縁壱モード・調整版） =====
   function triggerMuzanAction(action) {
     if (state.vs.phase !== "playing") return;
     const p = state.player, d = state.dummy;
     if (p.muzanMove) return;
 
-    // 1. 衝撃波クールダウンチェック
     if (action === "shock" && p.shockCd > 0) {
       addPopup(p.x, p.y - 92, "衝撃波CD中", "#ff99aa", 13);
       return;
@@ -790,7 +788,6 @@
     else if (input.right) p.facing = 1;
     else p.facing = d.x >= p.x ? 1 : -1;
 
-    // 3. 縁壱の「幻日虹」暴発抑制（CD 120F + 1巡あたり最大2回）
     if ((action === "whip" || action === "shock") && d.mirageCd <= 0 && d.mirageReactCount < 2) {
       if (Math.random() < 0.45 && (!d.move || d.moveFrame >= d.move.cancelFrom)) {
         d.mirageCd = 120;
@@ -805,11 +802,10 @@
       addPopup(p.x, p.y - 92, "鞭なぎ払い", "#ff88a8", 14);
     } else if (action === "shock") {
       p.muzanMove = "shock"; p.muzanFrame = 0; p.muzanHitCount = 0;
-      p.shockCd = 58; // クールダウン58フレーム
+      p.shockCd = 58;
       addPopup(p.x, p.y - 92, "衝撃波(溜め)", "#ff6699", 14);
     } else if (action === "split") {
       p.muzanMove = "split"; p.muzanFrame = 0;
-      // 2. 無敵時間を短縮(12F)＋灼熱傷が付与されている間は無敵消失(0F)
       if (p.burnTimer > 0) {
         p.invuln = 0;
         addPopup(p.x, p.y - 92, "傷により無敵消失", "#ff4d6d", 13);
@@ -885,12 +881,16 @@
     }
 
     d.facing = p.x >= d.x ? 1 : -1;
+
+    // 1. 発動した型を即座に aiUsed / aiLastMoveId へ反映（幻日虹→次型へも追従）
+    d.aiUsed.add(m.id);
+    d.aiLastMoveId = m.id;
+
     if (m.id === 11) {
       for (let i = 0; i < 4; i++) addAfterimage(d.x + (p.x - d.x) * (i / 4), d.y, d.facing, "yoriichi", "rgba(255, 90, 30, 0.65)");
       d.x = Math.max(LEFT_WALL + 22, Math.min(RIGHT_WALL - 22, p.x + d.facing * 68));
       d.facing = p.x >= d.x ? 1 : -1;
       d.vx = 0; d.vy = -1.5;
-      d.aiUsed.add(m.id);
       addPopup(d.x, d.y - 90, "幻日虹・裏回り!", "#ffcf70", 14);
       checkThirteenthForm();
     } else {
@@ -900,7 +900,6 @@
     }
 
     d.move = m; d.moveFrame = 0; d.hitCount = 0; d.hasHitCurrent = false;
-    d.aiLastMoveId = m.id;
     state.trails.push({ type: m.trailType, x: d.x, y: d.y - 48, facing: d.facing, color: m.color, life: 20, maxLife: 20 });
     updateHUD();
     return true;
@@ -987,7 +986,7 @@
       if (f.timer <= 0) {
         f.active = false; state.usedMoves.clear(); state.lastMoveId = null;
         state.dummy.aiUsed.clear(); state.dummy.aiLastMoveId = null;
-        state.dummy.mirageReactCount = 0; // 次巡でリアクション上限リセット
+        state.dummy.mirageReactCount = 0;
         if (gameMode === "yoriichi" && yoriichiLoopMode) {
           yoriichiLap++; yoriichiQueue = [...YORIICHI_SEQUENCE]; yoriichiTimer = 8;
           state.dummy.x = Math.max(160, Math.min(W - 160, state.dummy.x));
@@ -1035,7 +1034,7 @@
       const isNeutral = !input.left && !input.right && !input.up && !input.down && !p.muzanMove;
       p.regenNeutralFrames = isNeutral ? p.regenNeutralFrames + 1 : 0;
       if (input.regen || p.regenNeutralFrames >= 26) {
-        const rate = p.burnTimer > 0 ? 0.10 : 0.55; // 無理ゲー調整で再生量低下
+        const rate = p.burnTimer > 0 ? 0.10 : 0.55;
         state.vs.muzanHp = Math.min(state.vs.muzanMaxHp, state.vs.muzanHp + rate);
         if (state.frame % 12 === 0) spawnParticles(p.x, p.y - 45, p.burnTimer > 0 ? "#ff4d6d" : "#ff85b3", 2, 2.5);
       }
@@ -1045,7 +1044,6 @@
         if (p.muzanMove === "whip" && p.muzanFrame >= 4 && p.muzanFrame <= 14 && p.muzanHitCount < 2) {
           if (Math.abs(d.x - (p.x + p.facing * 125)) < 110 && Math.abs(d.y - p.y) < 75) {
             p.muzanHitCount++;
-            // 4. 縁壱に確率無敵（22%で見切り）
             if (Math.random() < 0.22) {
               addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
               addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
@@ -1060,11 +1058,9 @@
             }
           }
         }
-        // 1. 衝撃波：発生を11Fに遅延＋硬直28Fに延長
         if (p.muzanMove === "shock" && p.muzanFrame === 11) {
           state.shockwaves.push({ x: p.x, y: p.y - 46, r: 18, maxR: 155, life: 18, maxLife: 18 });
           if (Math.hypot(d.x - p.x, d.y - p.y) < 165) {
-            // 4. 縁壱に確率無敵（22%で見切り）
             if (Math.random() < 0.22) {
               addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
               addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
@@ -1086,7 +1082,13 @@
       d.aiTimer--;
       if (d.aiTimer <= 0 && !d.move) {
         let nextId = d.aiQueue.shift();
-        if (!nextId) { d.aiQueue = [...YORIICHI_SEQUENCE]; nextId = d.aiQueue.shift(); }
+        if (!nextId) {
+          d.aiQueue = [...YORIICHI_SEQUENCE];
+          d.aiUsed.clear();
+          d.aiLastMoveId = null;
+          d.mirageReactCount = 0;
+          nextId = d.aiQueue.shift();
+        }
         if (Math.abs(p.x - d.x) > 125) { addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 90, 30, 0.5)"); d.x = p.x + (p.x > d.x ? -75 : 75); }
         triggerYoriichiMove(nextId, true);
         d.aiTimer = nextId === 6 ? 20 : nextId === 11 ? 9 : 13;
@@ -1141,7 +1143,7 @@
           const hitCenterX = d.x + d.facing * (m.rangeX * 0.52), hitCenterY = d.y + m.offsetY;
           if (p.invuln <= 0 && Math.abs(p.x - hitCenterX) <= m.rangeX * 0.72 && Math.abs((p.y - 50) - hitCenterY) <= m.rangeY * 0.82) {
             d.hitCount++; d.hasHitCurrent = true;
-            const dmg = Math.round(m.dmg * 0.72); // 被ダメージ増加
+            const dmg = Math.round(m.dmg * 0.72);
             state.vs.muzanHp = Math.max(0, state.vs.muzanHp - dmg);
             p.burnTimer = Math.max(p.burnTimer, 200);
             p.flash = 4; p.vx = d.facing * (m.kbx * 0.75);
@@ -1184,8 +1186,11 @@
     }
 
     if (d.hitstun > 0) d.hitstun--;
-    else if (!d.air && state.combo > 0 && gameMode === "normal") {
-      state.combo = 0; state.totalDamage = 0; state.usedMoves.clear(); state.lastMoveId = null; updateHUD();
+    else if (!d.air && state.combo > 0) {
+      state.combo = 0; state.totalDamage = 0;
+      if (gameMode === "normal") { state.usedMoves.clear(); state.lastMoveId = null; }
+      else if (gameMode === "vs_yoriichi") { d.aiUsed.clear(); d.aiLastMoveId = null; d.mirageReactCount = 0; }
+      updateHUD();
     }
     updateParticles();
   }
@@ -1211,6 +1216,7 @@
     ctx.fillStyle = "rgba(0,0,0,0.48)";
     ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
 
+    // 2. 無惨の背後の棘付き触手（元の回転速度を維持）
     if (charType === "muzan_final" && !tint) {
       for (let i = 0; i < 4; i++) {
         const wave = Math.sin(t * 0.18 + i * 1.45) * 16;
@@ -1408,6 +1414,7 @@
     state.afterimages.forEach(a => drawFighter(a.x, a.y, a.facing, a.charType, false, (a.life / a.maxLife) * 0.55, a.color));
     state.trails.forEach(drawTrail);
 
+    // 2. 無惨の鞭なぎ払い演出（元の回転速度・描画を維持）
     state.whips.forEach(w => {
       ctx.save(); ctx.globalAlpha = w.life / w.maxLife;
       ctx.strokeStyle = "#ff5c8a"; ctx.lineWidth = 7; ctx.shadowColor = "#ff1e56"; ctx.shadowBlur = 12;
