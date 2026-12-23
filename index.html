@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・12型連動修正版】</title>
+<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・HPバランス調整版】</title>
 <style>
   * {
     box-sizing: border-box;
@@ -480,8 +480,8 @@
         charType: chars.dChar
       },
       vs: {
-        muzanHp: 1800, muzanMaxHp: 1800,
-        yoriichiHp: 2400, yoriichiMaxHp: 2400,
+        muzanHp: 3200, muzanMaxHp: 3200,
+        yoriichiHp: 1800, yoriichiMaxHp: 1800,
         startFrame: 0, elapsedSec: 0,
         thirteenthSurvived: 0,
         phase: "playing",
@@ -881,8 +881,6 @@
     }
 
     d.facing = p.x >= d.x ? 1 : -1;
-
-    // 1. 発動した型を即座に aiUsed / aiLastMoveId へ反映（幻日虹→次型へも追従）
     d.aiUsed.add(m.id);
     d.aiLastMoveId = m.id;
 
@@ -1216,7 +1214,6 @@
     ctx.fillStyle = "rgba(0,0,0,0.48)";
     ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
 
-    // 2. 無惨の背後の棘付き触手（元の回転速度を維持）
     if (charType === "muzan_final" && !tint) {
       for (let i = 0; i < 4; i++) {
         const wave = Math.sin(t * 0.18 + i * 1.45) * 16;
@@ -1414,7 +1411,6 @@
     state.afterimages.forEach(a => drawFighter(a.x, a.y, a.facing, a.charType, false, (a.life / a.maxLife) * 0.55, a.color));
     state.trails.forEach(drawTrail);
 
-    // 2. 無惨の鞭なぎ払い演出（元の回転速度・描画を維持）
     state.whips.forEach(w => {
       ctx.save(); ctx.globalAlpha = w.life / w.maxLife;
       ctx.strokeStyle = "#ff5c8a"; ctx.lineWidth = 7; ctx.shadowColor = "#ff1e56"; ctx.shadowBlur = 12;
