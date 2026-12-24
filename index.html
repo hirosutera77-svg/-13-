@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>日の呼吸（ヒノカミ神楽）コンボ検証【VS縁壱・コンボ延長＆オート再生】</title>
+<title>日の呼吸（ヒノカミ神楽）コンボ検証【無惨練習モード追加版】</title>
 <style>
   * {
     box-sizing: border-box;
@@ -76,6 +76,10 @@
     background: linear-gradient(180deg, #2b4a6f, #16283f);
     border-color: #7ab8ff;
   }
+  button.ctrl-btn.train {
+    background: linear-gradient(180deg, #1f6b52, #0f382b);
+    border-color: #6ee7b7;
+  }
   button.ctrl-btn.vs {
     background: linear-gradient(180deg, #7a1428, #3a0712);
     border-color: #ff6b8b;
@@ -88,6 +92,35 @@
   button.ctrl-btn.reset {
     background: #2b1d1d;
     border-color: #775555;
+  }
+  .subbar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    background: #170a09;
+    border: 1px solid #481c14;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    color: #f3d5b5;
+    flex-wrap: wrap;
+  }
+  .subbar.hidden { display: none; }
+  .subbar-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+  .mini-ctrl {
+    background: #2a1414;
+    border: 1px solid #a85567;
+    color: #ffe4ec;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .mini-ctrl.on {
+    background: #9e1b32;
+    border-color: #ff9ebb;
   }
   .stage-wrap {
     position: relative;
@@ -345,6 +378,7 @@
     <h1>☀ ヒノカミ神楽 検証</h1>
     <div class="controls">
       <button id="btn-gm-normal" class="ctrl-btn mode active">通常</button>
+      <button id="btn-gm-training" class="ctrl-btn train">無惨練習</button>
       <button id="btn-gm-yoriichi" class="ctrl-btn">縁壱実演</button>
       <button id="btn-gm-vs" class="ctrl-btn vs">VS縁壱</button>
       <button id="btn-mode" class="ctrl-btn mode">方式: コマンド</button>
@@ -352,6 +386,14 @@
       <button id="btn-reset" class="ctrl-btn reset">↺ リセット</button>
     </div>
   </header>
+
+  <div id="training-bar" class="subbar hidden">
+    <span><b>無惨練習中：</b>縁壱は攻撃しません。技・回避・オート再生・傷の挙動を確認できます。</span>
+    <div class="subbar-btns">
+      <button id="btn-toggle-burn" class="mini-ctrl">灼熱の傷: OFF</button>
+      <button id="btn-heal-full" class="mini-ctrl">HP全快</button>
+    </div>
+  </div>
 
   <div class="stage-wrap">
     <canvas id="game" width="680" height="370"></canvas>
@@ -442,7 +484,7 @@
   const YORIICHI_SEQUENCE = [1, 3, 5, 11, 2, 7, 9, 10, 12, 4, 8, 6];
   const input = { left: false, right: false, up: false, down: false };
 
-  let gameMode = "normal";
+  let gameMode = "normal"; // normal | training | yoriichi | vs_yoriichi
   let commandMode = true;
   let stickMode = false;
   let autoRegenEnabled = true;
@@ -451,6 +493,10 @@
   let yoriichiQueue = [];
   let yoriichiTimer = 0;
   let state = {};
+
+  function isMuzanMode() {
+    return gameMode === "vs_yoriichi" || gameMode === "training";
+  }
 
   function getPresetChars() {
     if (gameMode === "normal") return { pChar: "tanjiro", dChar: "muzan_final" };
@@ -462,8 +508,8 @@
     const chars = getPresetChars();
     state = {
       frame: 0, hitstop: 0, shake: 0, combo: 0, totalDamage: 0,
-      comboGrace: 0,
-      maxComboDmg: 0,
+      comboGrace: 0, maxComboDmg: 0,
+      lastActionText: "待機中",
       usedMoves: new Set(), lastMoveId: null,
       banner: { text: "", sub: "", timer: 0, color: "#ffca64" },
       finisher: { active: false, timer: 0, cuts: [] },
@@ -472,8 +518,7 @@
         x: 215, y: GROUND_Y, vx: 0, vy: 0, facing: 1,
         jumpsLeft: 2, move: null, moveFrame: 0, hitCount: 0, hasHitCurrent: false,
         invuln: 0, flash: 0, hitstun: 0,
-        burnTimer: 0, regenNeutralFrames: 0, autoRegenPulse: 0,
-        shockCd: 0,
+        burnTimer: 0, autoRegenPulse: 0, shockCd: 0,
         muzanMove: null, muzanFrame: 0, muzanHitCount: 0,
         charType: chars.pChar
       },
@@ -497,6 +542,7 @@
         popcornParts: []
       }
     };
+    syncBurnBtn();
     updateHUD();
     updateModeUI();
   }
@@ -507,13 +553,24 @@
     regenBtn.innerHTML = autoRegenEnabled ? "オート<br>再生ON" : "オート<br>再生OFF";
   }
 
+  function syncBurnBtn() {
+    const btn = document.getElementById("btn-toggle-burn");
+    const active = state.player && state.player.burnTimer > 0;
+    btn.classList.toggle("on", active);
+    btn.textContent = active ? "灼熱の傷: ON" : "灼熱の傷: OFF";
+  }
+
   function updateModeUI() {
     document.getElementById("btn-gm-normal").classList.toggle("active", gameMode === "normal");
+    document.getElementById("btn-gm-training").classList.toggle("active", gameMode === "training");
     document.getElementById("btn-gm-yoriichi").classList.toggle("active", gameMode === "yoriichi");
     document.getElementById("btn-gm-vs").classList.toggle("active", gameMode === "vs_yoriichi");
+
+    document.getElementById("training-bar").classList.toggle("hidden", gameMode !== "training");
+
     const regenBtn = document.getElementById("btn-regen");
     const subText = document.getElementById("cmd-sub-text");
-    if (gameMode === "vs_yoriichi") {
+    if (isMuzanMode()) {
       regenBtn.classList.remove("hidden");
       syncRegenBtn();
       subText.innerHTML = "無惨：横+B 鞭 / N・上+B 衝撃波(CD有) / 下+B 回避(傷中は無敵消滅) / オート再生切替";
@@ -525,7 +582,7 @@
   }
 
   function resolveCommandMove() {
-    if (gameMode === "vs_yoriichi") {
+    if (isMuzanMode()) {
       const h = input.left || input.right;
       if (input.down && !input.up) return "split";
       if (h) return "whip";
@@ -555,7 +612,7 @@
   function updateNextMoveLabel() {
     const el = document.getElementById("next-move-label");
     if (!el) return;
-    if (gameMode === "vs_yoriichi") {
+    if (isMuzanMode()) {
       const cmd = resolveCommandMove();
       const cdTxt = state.player.shockCd > 0 ? `(CD:${Math.ceil(state.player.shockCd / 6)})` : "";
       const map = { whip: "横+B：鞭なぎ払い", shock: `N/上+B：衝撃波${cdTxt}`, split: "下+B：肉体分裂回避" };
@@ -599,7 +656,9 @@
       yBtn.textContent = "縁壱実演";
     }
     initState();
-    if (mode === "yoriichi") {
+    if (mode === "training") {
+      showBanner("無惨 練習モード", "鞭・衝撃波・分裂回避・オート再生を確認", "#6ee7b7", 75);
+    } else if (mode === "yoriichi") {
       yoriichiQueue = [...YORIICHI_SEQUENCE];
       yoriichiTimer = 6;
       showBanner(yoriichiLoopMode ? "縁壱♾️モード起動" : "縁壱モード起動", "縁壱 vs 縁壱対峙時無惨", "#ff9933", 65);
@@ -609,8 +668,20 @@
   }
 
   document.getElementById("btn-gm-normal").addEventListener("click", () => setGameMode("normal"));
+  document.getElementById("btn-gm-training").addEventListener("click", () => setGameMode("training"));
   document.getElementById("btn-gm-yoriichi").addEventListener("click", () => setGameMode("yoriichi"));
   document.getElementById("btn-gm-vs").addEventListener("click", () => setGameMode("vs_yoriichi"));
+
+  document.getElementById("btn-toggle-burn").addEventListener("click", () => {
+    state.player.burnTimer = state.player.burnTimer > 0 ? 0 : 240;
+    syncBurnBtn();
+    addPopup(state.player.x, state.player.y - 95, state.player.burnTimer > 0 ? "灼熱の傷 付与" : "灼熱の傷 解除", "#ff6b8b", 14);
+  });
+  document.getElementById("btn-heal-full").addEventListener("click", () => {
+    state.vs.muzanHp = state.vs.muzanMaxHp;
+    state.vs.yoriichiHp = state.vs.yoriichiMaxHp;
+    addPopup(state.player.x, state.player.y - 95, "HP全快", "#6ee7b7", 15);
+  });
 
   const btnMode = document.getElementById("btn-mode");
   const padArea = document.getElementById("pad-area");
@@ -719,7 +790,7 @@
   document.getElementById("btn-b").addEventListener("pointerdown", e => {
     e.preventDefault();
     if (state.vs.phase === "result") { initState(); return; }
-    if (gameMode === "vs_yoriichi") triggerMuzanAction(resolveCommandMove());
+    if (isMuzanMode()) triggerMuzanAction(resolveCommandMove());
     else if (gameMode === "normal") triggerMove(resolveCommandMove());
   });
 
@@ -740,7 +811,7 @@
     if (e.code === "Space" && !e.repeat) { e.preventDefault(); doJump(); }
     if ((e.code === "KeyK" || e.code === "KeyB") && !e.repeat) {
       e.preventDefault();
-      if (gameMode === "vs_yoriichi") triggerMuzanAction(resolveCommandMove());
+      if (isMuzanMode()) triggerMuzanAction(resolveCommandMove());
       else if (gameMode === "normal") triggerMove(resolveCommandMove());
     }
     const move = MOVES.find(m => m.code.includes(e.code) || m.key === e.key);
@@ -803,7 +874,7 @@
     else if (input.right) p.facing = 1;
     else p.facing = d.x >= p.x ? 1 : -1;
 
-    if ((action === "whip" || action === "shock") && d.mirageCd <= 0 && d.mirageReactCount < 2) {
+    if (gameMode === "vs_yoriichi" && (action === "whip" || action === "shock") && d.mirageCd <= 0 && d.mirageReactCount < 2) {
       if (Math.random() < 0.45 && (!d.move || d.moveFrame >= d.move.cancelFrom)) {
         d.mirageCd = 120;
         d.mirageReactCount++;
@@ -813,14 +884,17 @@
 
     if (action === "whip") {
       p.muzanMove = "whip"; p.muzanFrame = 0; p.muzanHitCount = 0; p.vx = p.facing * 4.5;
+      state.lastActionText = "横+B：鞭なぎ払い";
       state.whips.push({ x: p.x, y: p.y - 52, facing: p.facing, life: 18, maxLife: 18 });
       addPopup(p.x, p.y - 92, "鞭なぎ払い", "#ff88a8", 14);
     } else if (action === "shock") {
       p.muzanMove = "shock"; p.muzanFrame = 0; p.muzanHitCount = 0;
       p.shockCd = 58;
+      state.lastActionText = "N/上+B：衝撃波";
       addPopup(p.x, p.y - 92, "衝撃波(溜め)", "#ff6699", 14);
     } else if (action === "split") {
       p.muzanMove = "split"; p.muzanFrame = 0;
+      state.lastActionText = p.burnTimer > 0 ? "下+B：分裂回避(無敵消失)" : "下+B：肉体分裂回避";
       if (p.burnTimer > 0) {
         p.invuln = 0;
         addPopup(p.x, p.y - 92, "傷により無敵消失", "#ff4d6d", 13);
@@ -1039,14 +1113,16 @@
     const p = state.player, d = state.dummy;
     if (p.invuln > 0) p.invuln--;
     if (p.flash > 0) p.flash--;
-    if (p.burnTimer > 0) p.burnTimer--;
+    if (p.burnTimer > 0) {
+      p.burnTimer--;
+      if (gameMode === "training" && p.burnTimer === 0) syncBurnBtn();
+    }
     if (p.shockCd > 0) p.shockCd--;
     if (d.mirageCd > 0) d.mirageCd--;
 
-    if (gameMode === "vs_yoriichi") {
-      state.vs.elapsedSec = (state.frame - state.vs.startFrame) / 60;
+    if (isMuzanMode()) {
+      if (gameMode === "vs_yoriichi") state.vs.elapsedSec = (state.frame - state.vs.startFrame) / 60;
 
-      // 無惨オート再生（ボタン長押し不要）
       if (autoRegenEnabled) {
         p.autoRegenPulse++;
         const isNeutral = !input.left && !input.right && !input.up && !input.down && !p.muzanMove;
@@ -1062,34 +1138,38 @@
         if (p.muzanMove === "whip" && p.muzanFrame >= 4 && p.muzanFrame <= 14 && p.muzanHitCount < 2) {
           if (Math.abs(d.x - (p.x + p.facing * 125)) < 110 && Math.abs(d.y - p.y) < 75) {
             p.muzanHitCount++;
-            if (Math.random() < 0.22) {
+            if (gameMode === "vs_yoriichi" && Math.random() < 0.22) {
               addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
               addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
             } else {
               const dmg = 48;
-              state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
+              state.vs.yoriichiHp = Math.max(gameMode === "training" ? 1 : 0, state.vs.yoriichiHp - dmg);
               state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
               d.vx = p.facing * 5.5; d.flash = 4; state.hitstop = 3;
               spawnParticles(d.x, d.y - 50, "#ff5c8a", 10, 7);
               addPopup(d.x, d.y - 82, `${dmg}`, "#ffc2d4", 16);
-              if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+              if (gameMode === "vs_yoriichi" && state.vs.yoriichiHp <= 0) {
+                state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return;
+              }
             }
           }
         }
         if (p.muzanMove === "shock" && p.muzanFrame === 11) {
           state.shockwaves.push({ x: p.x, y: p.y - 46, r: 18, maxR: 155, life: 18, maxLife: 18 });
           if (Math.hypot(d.x - p.x, d.y - p.y) < 165) {
-            if (Math.random() < 0.22) {
+            if (gameMode === "vs_yoriichi" && Math.random() < 0.22) {
               addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 220, 120, 0.75)");
               addPopup(d.x, d.y - 88, "見切り!", "#ffe680", 16);
             } else {
               const dmg = 60;
-              state.vs.yoriichiHp = Math.max(0, state.vs.yoriichiHp - dmg);
+              state.vs.yoriichiHp = Math.max(gameMode === "training" ? 1 : 0, state.vs.yoriichiHp - dmg);
               state.totalDamage += dmg; state.maxComboDmg = Math.max(state.maxComboDmg, dmg);
               d.vx = (d.x >= p.x ? 1 : -1) * 9.5; d.vy = -5.5; d.flash = 5; state.shake = 8;
               spawnParticles(d.x, d.y - 50, "#ff75a0", 14, 8);
               addPopup(d.x, d.y - 86, `${dmg}`, "#ffd6e4", 17);
-              if (state.vs.yoriichiHp <= 0) { state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return; }
+              if (gameMode === "vs_yoriichi" && state.vs.yoriichiHp <= 0) {
+                state.vs.phase = "result"; state.vs.resultOutcome = "WIN"; showBanner("勝利!!", "縁壱を撃破しました", "#ffe680", 120); return;
+              }
             }
           }
         }
@@ -1097,19 +1177,23 @@
         if (p.muzanFrame >= endFrame) p.muzanMove = null;
       }
 
-      d.aiTimer--;
-      if (d.aiTimer <= 0 && !d.move) {
-        let nextId = d.aiQueue.shift();
-        if (!nextId) {
-          d.aiQueue = [...YORIICHI_SEQUENCE];
-          d.aiUsed.clear();
-          d.aiLastMoveId = null;
-          d.mirageReactCount = 0;
-          nextId = d.aiQueue.shift();
+      if (gameMode === "vs_yoriichi") {
+        d.aiTimer--;
+        if (d.aiTimer <= 0 && !d.move) {
+          let nextId = d.aiQueue.shift();
+          if (!nextId) {
+            d.aiQueue = [...YORIICHI_SEQUENCE];
+            d.aiUsed.clear();
+            d.aiLastMoveId = null;
+            d.mirageReactCount = 0;
+            nextId = d.aiQueue.shift();
+          }
+          if (Math.abs(p.x - d.x) > 135) { addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 90, 30, 0.5)"); d.x = p.x + (p.x > d.x ? -75 : 75); }
+          triggerYoriichiMove(nextId, true);
+          d.aiTimer = nextId === 6 ? 18 : nextId === 11 ? 8 : 11;
         }
-        if (Math.abs(p.x - d.x) > 135) { addAfterimage(d.x, d.y, d.facing, "yoriichi", "rgba(255, 90, 30, 0.5)"); d.x = p.x + (p.x > d.x ? -75 : 75); }
-        triggerYoriichiMove(nextId, true);
-        d.aiTimer = nextId === 6 ? 18 : nextId === 11 ? 8 : 11;
+      } else {
+        d.facing = p.x >= d.x ? 1 : -1;
       }
     }
 
@@ -1164,7 +1248,7 @@
             const dmg = Math.round(m.dmg * 0.72);
             state.vs.muzanHp = Math.max(0, state.vs.muzanHp - dmg);
             p.burnTimer = Math.max(p.burnTimer, 220);
-            p.hitstun = m.hitstun + 32; // VS縁壱モードのみコンボ受付時間を大幅延長
+            p.hitstun = m.hitstun + 32;
             state.comboGrace = 42;
             p.flash = 4; p.vx = d.facing * (m.kbx * 0.65);
             state.combo++; state.hitstop = 2; state.shake = 7;
@@ -1419,12 +1503,12 @@
     ctx.save();
     if (state.shake > 0.5) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, state.finisher.active ? "#2a0900" : (gameMode === "vs_yoriichi" ? "#210610" : "#120608"));
-    bg.addColorStop(0.7, state.finisher.active ? "#5c1400" : (gameMode === "vs_yoriichi" ? "#450d1e" : "#260d0b"));
+    bg.addColorStop(0, state.finisher.active ? "#2a0900" : (gameMode === "training" ? "#071f19" : (gameMode === "vs_yoriichi" ? "#210610" : "#120608")));
+    bg.addColorStop(0.7, state.finisher.active ? "#5c1400" : (gameMode === "training" ? "#0f3d32" : (gameMode === "vs_yoriichi" ? "#450d1e" : "#260d0b")));
     bg.addColorStop(1, "#0d0404");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
-    ctx.save(); ctx.globalAlpha = state.finisher.active ? 0.35 : 0.1; ctx.fillStyle = "#ff4500";
+    ctx.save(); ctx.globalAlpha = state.finisher.active ? 0.35 : 0.1; ctx.fillStyle = gameMode === "training" ? "#34d399" : "#ff4500";
     ctx.beginPath(); ctx.arc(W / 2, 165, 125, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 
     ctx.fillStyle = "#2b130f"; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
@@ -1484,7 +1568,7 @@
       ctx.fillStyle = pp.color; ctx.strokeStyle = "#000"; ctx.lineWidth = 3; ctx.strokeText(pp.text, pp.x, pp.y); ctx.fillText(pp.text, pp.x, pp.y); ctx.restore();
     });
 
-    if (gameMode === "vs_yoriichi") {
+    if (isMuzanMode()) {
       const vs = state.vs;
       ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(16, 12, 260, 16);
       ctx.fillStyle = state.player.burnTimer > 0 ? "#ff3b5c" : "#c9184a";
@@ -1498,8 +1582,12 @@
       ctx.strokeStyle = "#ffd166"; ctx.strokeRect(W - 276, 12, 260, 16);
       ctx.textAlign = "right"; ctx.fillText(`縁壱 HP ${Math.ceil(vs.yoriichiHp)}/${vs.yoriichiMaxHp}`, W - 22, 24);
 
-      ctx.textAlign = "center"; ctx.fillStyle = "#ffe8b3"; ctx.font = "bold 14px sans-serif";
-      ctx.fillText(`生存 ${vs.elapsedSec.toFixed(1)}s  |  COMBO ${state.combo}  |  拾参 ${vs.thirteenthSurvived}回`, W / 2, 24);
+      ctx.textAlign = "center"; ctx.fillStyle = "#ffe8b3"; ctx.font = "bold 13px sans-serif";
+      if (gameMode === "training") {
+        ctx.fillText(`TRAINING  |  直前: ${state.lastActionText}`, W / 2, 24);
+      } else {
+        ctx.fillText(`生存 ${vs.elapsedSec.toFixed(1)}s  |  COMBO ${state.combo}  |  拾参 ${vs.thirteenthSurvived}回`, W / 2, 24);
+      }
     } else {
       ctx.textAlign = "left"; ctx.fillStyle = "#ffe2a8"; ctx.font = "bold 20px sans-serif";
       ctx.fillText(`COMBO: ${state.combo}`, 16, 30);
@@ -1511,7 +1599,7 @@
     const activeMove = gameMode === "vs_yoriichi" ? state.dummy.move : state.player.move;
     if (activeMove) {
       ctx.textAlign = "right"; ctx.font = "bold 18px sans-serif"; ctx.fillStyle = "#ffcf70";
-      ctx.fillText(`${activeMove.name}`, W - 16, gameMode === "vs_yoriichi" ? 48 : 32);
+      ctx.fillText(`${activeMove.name}`, W - 16, isMuzanMode() ? 48 : 32);
     }
 
     if (state.banner.timer > 0) {
